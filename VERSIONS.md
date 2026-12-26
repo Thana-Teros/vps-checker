@@ -1,12 +1,47 @@
 # Versions
 
-## 0.1.0 — candidate
+## 0.1.0 — validée et publiée le 26 décembre 2026
 
-Première application originale Rust. Aucun livrable antérieur de ce nouveau dépôt.
+Première application Rust originale. Aucun livrable antérieur à archiver dans ce nouveau dépôt privé.
 
-- Tag Git prévu : `v0.1.0`.
-- Tag Docker prévu : `ghcr.io/thana-teros/vps-checker:0.1.0`.
-- Digest SHA-256 : en attente de publication.
-- Validation : en cours. Aucune version annoncée comme validée avant la réussite des tests.
-- Tests locaux Rust 1.101.0 sous Windows : formatage, Clippy et sept tests réussis avant la validation Linux. Audit API réel disponible dans docs/audit.md.
+- Commit source validé : `ffd92fec5cf75a20c64d1d1ac77af8bb80e15d40`.
+- Tag Git annoté : [`v0.1.0`](https://github.com/Thana-Teros/vps-checker/tree/v0.1.0), vérifié sur le dépôt distant.
+- Image : `ghcr.io/thana-teros/vps-checker:0.1.0`, [package privé](https://github.com/Thana-Teros/vps-checker/pkgs/container/vps-checker).
+- Digest du manifeste multiarchitecture : `sha256:62c59a59ea8ba83c85b72796b5557685f29b0621c39422c49d37c8d6cc5ef3ab`.
+- Image Linux amd64 : `sha256:128289f20608ebe50fa862f2adcdd99fa006ca84177641878cbe4cf7389e0ceb`.
+- Image Linux arm64 : `sha256:ebe61b149c042b13948f0fa2d340d1d04c8aa4798cb7ca62f7069636944b828d`.
 
+### Fonctionnalités
+
+- Surveillance OVHcloud avec découverte dynamique des modèles canoniques, filtres par filiale, modèle, datacenter, région, système et variante de stockage.
+- Discord, Telegram ou les deux, avec surveillance et état durables, regroupement des transitions identiques par filiale, contrôle d'accès Telegram et reprises progressives.
+- Docker non-root, volume d'état, healthcheck, arrêt SIGTERM/SIGINT, CI et publication conditionnée par la validation du commit exact. Les images publiées sont celles archivées et testées par la CI.
+
+### Validation
+
+| Contrôle | Résultat |
+|---|---|
+| Formatage Rust, Clippy avec avertissements bloquants, compilation | Réussis |
+| Sept tests unitaires sous Rust 1.101.0, Windows et Linux | Réussis |
+| Audit RustSec des dépendances Cargo.lock | Réussi, aucun avertissement signalé après remplacement de chrono |
+| Discord seul, Telegram seul, simultané | Tests en mode simulation avec données OVHcloud réelles, réussis |
+| Builds Linux amd64 et arm64, démarrage non-root, healthcheck, Compose | Réussis |
+| Test prolongé mondial en Docker amd64 (20 échantillons à 30 s d'intervalle) | Réussi |
+| Coupure réseau, reprise et redémarrage du conteneur, arrêt propre | Réussis |
+| Contrôle du manifeste GHCR et visibilité privée | Réussis |
+
+[Exécution CI de validation](https://github.com/Thana-Teros/vps-checker/actions/runs/52014606992) · [Publication GHCR](https://github.com/Thana-Teros/vps-checker/actions/runs/52016853768).
+
+### Ressources mesurées
+
+- Taille rapportée par Docker amd64 : 11 034 422 octets.
+- Taille rapportée par Docker arm64 : 10 764 847 octets.
+- RAM Docker amd64, surveillance mondiale : minimum 33,71 Mio, maximum 46,64 Mio, dernière mesure 46,57 Mio.
+- CPU Docker amd64 : moyenne des 20 échantillons 0,1655 %, maximum mesuré 1,97 %. La RAM s'est stabilisée autour de 46,5 Mio sur la partie finale de l'essai, dont la durée ne permet pas d'établir une stabilité indéfinie.
+
+### Couverture et limites
+
+- 21 filiales, 13 codes de datacenters et 15 924 observations durant un cycle mondial réel. FR, CA et US ont chacune répondu avec 41 plans du catalogue.
+- CZ, FI, LT : absence de modèles renvoyés pour les dix codes 2025/2027 testés. EU : HTTP 500. Ces quatre filiales demeurent non validées. Les détails figurent dans [docs/audit.md](docs/audit.md) et [docs/ovhcloud-api-verification.json](docs/ovhcloud-api-verification.json).
+- Les trois modes ont été simulés. Aucun webhook ou bot réel n'a été utilisé. Les pages d'offres VPS officielles sont utilisées comme liens de référence, selon la filiale connue.
+- Aucune commande de VPS ni aucun déploiement sur une infrastructure utilisateur effectué.

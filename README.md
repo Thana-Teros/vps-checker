@@ -6,7 +6,7 @@ Ce projet original a été conçu après analyse fonctionnelle de [nashdv/vps-ch
 
 ## Déploiement
 
-Version initiale prévue : 0.1.0. Attendre la validation et la disponibilité du tag GHCR avant de déployer.
+Version initiale validée : **0.1.0**. Le [package GHCR privé](https://github.com/Thana-Teros/vps-checker/pkgs/container/vps-checker) contient les images testées pour Linux amd64 et arm64. Les digests et résultats sont consignés dans [VERSIONS.md](VERSIONS.md).
 
 1. Créer un token d'accès GitHub disposant de `read:packages` et se connecter à GHCR (package privé).
 2. Copier `.env.example` vers `.env` puis configurer Discord, Telegram, ou les deux.
@@ -24,7 +24,7 @@ Le fichier Compose fixe le tag de version et monte le volume d'état sur `/data`
 
 ### Configuration
 
-Les paramètres sont détaillés dans [`.env.example`](.env.example). Les modèles sont découverts à partir du catalogue public, par filiale, et les états sont récupérés via l'API agrégée de datacenters. Les modèles historiques peuvent être spécifiés via leur code exact. Les alias `vps-1`, `vps-2` correspondent au numéro de modèle indépendamment de la génération.
+Les paramètres sont détaillés dans [`.env.example`](.env.example). Les modèles sont découverts à partir du catalogue public, par filiale, au démarrage et à chaque actualisation du catalogue (six heures par défaut, réglable par CATALOG_REFRESH_SECONDS, minimum cinq minutes). Avec WATCHED_MODELS=all, les nouveaux modèles canoniques détectés sont intégrés automatiquement sans mettre à jour l'application. Les états sont récupérés via l'API agrégée de datacenters. Les modèles historiques peuvent être spécifiés via leur code exact. Les alias `vps-1`, `vps-2` correspondent au numéro de modèle indépendamment de la génération.
 
 `WATCHED_DATACENTERS` accepte les noms courts historiques ou les codes complets. `WATCHED_REGIONS` accepte les préfixes de codes géographiques, par exemple `eu-west`, `ca-east`, `ap` ou `us-east`. Sélectionner plusieurs valeurs avec des virgules ou utiliser `all`. L'absence de valeur signifie toutes.
 
