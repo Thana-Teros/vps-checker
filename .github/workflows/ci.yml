@@ -52,6 +52,19 @@ jobs:
       - name: Real read-only API and stability test
         if: matrix.arch == 'amd64'
         run: |
+          docker run -d --name mode-discord -e DRY_RUN=true -e OVH_SUBSIDIARIES=FR -e WATCHED_MODELS=vps-2027-model2 -e DISCORD_WEBHOOK=https://discord.com/api/webhooks/test/placeholder checker:test
+          docker run -d --name mode-telegram -e DRY_RUN=true -e OVH_SUBSIDIARIES=CA -e WATCHED_MODELS=vps-2027-model2 -e TELEGRAM_BOT_TOKEN=123456:fake_token -e TELEGRAM_CHAT_ID=123 checker:test
+          docker run -d --name mode-both -e DRY_RUN=true -e OVH_SUBSIDIARIES=US -e WATCHED_MODELS=vps-2027-model2 -e DISCORD_WEBHOOK=https://discord.com/api/webhooks/test/placeholder -e TELEGRAM_BOT_TOKEN=123456:fake_token -e TELEGRAM_CHAT_ID=123 checker:test
+          for mode in discord telegram both; do
+            for i in $(seq 1 6); do
+              test "$(docker inspect --format '{{.State.Running}}' "mode-$mode")" = true
+              if docker exec "mode-$mode" /usr/local/bin/vps-checker --health; then break; fi
+              sleep 15
+            done
+            docker exec "mode-$mode" /usr/local/bin/vps-checker --health
+            docker stop "mode-$mode"
+            test "$(docker inspect --format '{{.State.ExitCode}}' "mode-$mode")" = 0
+          done
           docker volume create checker-ci-state
           docker run -d --name checker-ci --read-only --cap-drop ALL --security-opt no-new-privileges -v checker-ci-state:/data -e DRY_RUN=true -e CHECK_INTERVAL_SECONDS=60 checker:test
           for i in $(seq 1 20); do

@@ -239,13 +239,15 @@ async fn run() -> Result<(), String> {
             state.clone(),
             true,
         ));
-        workers.spawn(telegram::worker(
-            client,
-            config,
-            state,
-            trigger,
-            refresh_receiver,
-        ));
+        if !config.dry_run {
+            workers.spawn(telegram::worker(
+                client,
+                config,
+                state,
+                trigger,
+                refresh_receiver,
+            ));
+        }
     }
     tokio::select! {
         _ = shutdown() => println!("Shutting down"),
