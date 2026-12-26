@@ -1,2 +1,70 @@
-# vps-checker
-Global OVHcloud VPS stock monitoring with Discord and Telegram, written in Rust.
+# VPS Checker
+
+Application Rust autonome de surveillance des disponibilités OVHcloud, avec Discord et Telegram facultatifs. Elle n'utilise aucun identifiant OVHcloud et ne passe aucune commande.
+
+Ce projet original a été conçu après analyse fonctionnelle de [nashdv/vps-checker](https://github.com/nashdv/vps-checker) et [Kolbeo/ovh-vps-checker-bot](https://github.com/Kolbeo/ovh-vps-checker-bot). Les deux dépôts étant sans licence de redistribution identifiée, aucun code de leurs implémentations n'est incorporé. Leurs auteurs sont crédités pour leurs projets et idées fonctionnelles.
+
+## Déploiement
+
+Version initiale prévue : 0.1.0. Attendre la validation et la disponibilité du tag GHCR avant de déployer.
+
+1. Créer un token d'accès GitHub disposant de `read:packages` et se connecter à GHCR (package privé).
+2. Copier `.env.example` vers `.env` puis configurer Discord, Telegram, ou les deux.
+3. Démarrer avec Docker Compose.
+
+```sh
+docker login ghcr.io
+cp .env.example .env
+docker compose pull
+docker compose up -d
+docker compose logs -f
+```
+
+Le fichier Compose fixe le tag de version et monte le volume d'état sur `/data`. Conserver ce volume entre redémarrages. Les réglages des chats, instantanés des états et notifications en attente y sont persistés. Ne pas exécuter deux instances sur un même volume ou avec le même bot. Les secrets se trouvent uniquement dans les variables d'environnement de l'instance.
+
+### Configuration
+
+Les paramètres sont détaillés dans [`.env.example`](.env.example). Les modèles sont découverts à partir du catalogue public, par filiale, et les états sont récupérés via l'API agrégée de datacenters. Les modèles historiques peuvent être spécifiés via leur code exact. Les alias `vps-1`, `vps-2` correspondent au numéro de modèle indépendamment de la génération.
+
+`WATCHED_DATACENTERS` accepte les noms courts historiques ou les codes complets. `WATCHED_REGIONS` accepte les préfixes de codes géographiques, par exemple `eu-west`, `ca-east`, `ap` ou `us-east`. Sélectionner plusieurs valeurs avec des virgules ou utiliser `all`. L'absence de valeur signifie toutes.
+
+- Discord seul : renseigner `DISCORD_WEBHOOK` et laisser les variables Telegram vides.
+- Telegram seul : renseigner `TELEGRAM_BOT_TOKEN` et au moins un identifiant autorisé, laisser Discord vide.
+- Les deux : renseigner les paramètres des deux canaux.
+- Test sans émission : `DRY_RUN=true`.
+
+Dans Telegram, `/start` liste les commandes. `/models`, `/systems`, `/datacenters`, `/regions` et `/subsidiaries` acceptent une liste ou `all`. `/settings` affiche les réglages, `/check` demande une actualisation et renvoie les dernières observations, `/watch` active les alertes du chat, `/stop` les désactive. Le moteur de stock est commun. Une demande de vérification respecte les limitations de fréquence et peut utiliser le dernier état valide si l'API est indisponible.
+
+Les réponses API vides, invalides, inconnues ou contradictoires ne provoquent aucune disparition artificielle. Les variantes de stockage sont conservées dans la clé de disponibilité. Les liens inclus dans les alertes ciblent la page officielle VPS correspondant à la filiale lorsqu'elle est connue. Les horodatages sont en UTC.
+
+La notification initiale est désactivée par défaut. Les notifications d'apparition et disparition sont paramétrables. Les files d'envoi Discord et Telegram sont indépendantes et persistantes. Si un envoi est confirmé par le service distant mais que le processus s'arrête avant la confirmation locale, un doublon exceptionnel est possible. Les API tierces n'offrent pas de transaction commune avec l'état local.
+
+### Migration
+
+Les anciennes variables `DISCORD_WEBHOOK`, `WATCHED_DATACENTERS`, `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID`, `OVH_PLAN_CODE`, `OVH_OS`, `OVH_SUBSIDIARY` et `CHECK_INTERVAL_SECONDS` sont acceptées. Les nouvelles variables explicites prennent priorité. Le volume d'état est propre à l'application Rust, dont le premier cycle initialise les observations.
+
+### Mise à jour et retour à une version
+
+Éditer le tag explicite de l'image dans le Compose et utiliser `docker compose pull && docker compose up -d`. Conserver une sauvegarde du volume avant changement de version. Pour revenir en arrière, remettre l'ancien tag ou le digest enregistré dans VERSIONS.md et restaurer le volume correspondant si le format d'état a changé. Le package GHCR reste privé.
+
+## Développement
+
+```sh
+cargo fmt --check
+cargo clippy --locked --all-targets -- -D warnings
+cargo test --locked
+cargo build --release --locked
+```
+
+L'audit OVHcloud est documenté dans [docs/audit.md](docs/audit.md), avec les [résultats de vérification des filiales](docs/ovhcloud-api-verification.json).
+
+## Architecture
+
+- `config` : configuration, validation et compatibilité des variables.
+- `ovh` : catalogue public et disponibilité agrégée par filiale.
+- `model` : observations, systèmes et filtres.
+- `state` : état local persistant et événements.
+- `notify` : envois indépendants, délais progressifs et persistance.
+- `telegram` : commandes autorisées et réglages par chat.
+- `main` : orchestration asynchrone, arrêt et contrôle de santé.
+

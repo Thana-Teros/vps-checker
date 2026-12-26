@@ -1,0 +1,260 @@
+mod config;
+mod model;
+mod notify;
+mod ovh;
+mod state;
+mod telegram;
+
+use config::{Config, SUBSIDIARIES};
+use state::{Shared, Store};
+use std::{
+    collections::BTreeMap,
+    path::Path,
+    sync::Arc,
+    time::{Duration, Instant, SystemTime},
+};
+use tokio::{
+    sync::{Mutex, Notify, watch},
+    task::JoinSet,
+};
+
+struct Source {
+    plans: ovh::Plans,
+    last_catalog: Option<Instant>,
+    last_attempt: Option<Instant>,
+    next_attempt: Instant,
+    failures: u32,
+}
+
+async fn monitor(
+    client: reqwest::Client,
+    config: Config,
+    state: Shared,
+    trigger: Arc<Notify>,
+    refreshed: watch::Sender<u64>,
+) {
+    let mut sources: BTreeMap<_, _> = SUBSIDIARIES
+        .iter()
+        .map(|&s| {
+            (
+                s,
+                Source {
+                    plans: BTreeMap::new(),
+                    last_catalog: None,
+                    last_attempt: None,
+                    next_attempt: Instant::now(),
+                    failures: 0,
+                },
+            )
+        })
+        .collect();
+    let mut force = false;
+    loop {
+        let filters = {
+            let store = state.lock().await;
+            let mut filters: Vec<_> = store
+                .data
+                .chats
+                .values()
+                .filter(|chat| chat.watching || force)
+                .map(|chat| chat.filters.clone())
+                .collect();
+            if (config.discord.is_some() && config.autostart) || config.dry_run {
+                filters.push(config.filters.clone());
+            }
+            filters
+        };
+        let mut successes = 0;
+        let mut observations = 0;
+        let started = Instant::now();
+        for (&subsidiary, source) in &mut sources {
+            let active: Vec<_> = filters
+                .iter()
+                .filter(|filter| config::matches(&filter.subsidiaries, subsidiary))
+                .collect();
+            if active.is_empty() {
+                continue;
+            }
+            if source.next_attempt > Instant::now() {
+                continue;
+            }
+            source.last_attempt = Some(Instant::now());
+            // Fetch all subsidiaries so Telegram can change its filters without another monitor.
+            let refresh = source
+                .last_catalog
+                .is_none_or(|last| last.elapsed() >= config.refresh);
+            if refresh {
+                match ovh::catalog(&client, subsidiary).await {
+                    Ok(plans) => {
+                        source.plans = plans;
+                        source.last_catalog = Some(Instant::now());
+                    }
+                    Err(error) => eprintln!("{subsidiary}: {error}"),
+                }
+            }
+            let selected: ovh::Plans = source
+                .plans
+                .iter()
+                .filter(|(plan, _)| active.iter().any(|filter| filter.selects_plan(plan)))
+                .map(|(plan, name)| (plan.clone(), name.clone()))
+                .collect();
+            let result = if source.plans.is_empty() {
+                Err("no usable catalog".into())
+            } else if selected.is_empty() {
+                Err("no selected plan in catalog".into())
+            } else {
+                ovh::stock(&client, subsidiary, &selected).await
+            };
+            match result {
+                Ok(rows) => {
+                    observations += rows.len();
+                    let mut store = state.lock().await;
+                    let mut next = store.data.clone();
+                    next.apply(rows, &config);
+                    match store.commit(next) {
+                        Ok(()) => {
+                            successes += 1;
+                            source.failures = 0;
+                        }
+                        Err(error) => {
+                            eprintln!("Persisting stock failed: {error}");
+                            source.failures = source.failures.saturating_add(1);
+                        }
+                    }
+                }
+                Err(error) => {
+                    eprintln!("{subsidiary}: {error}");
+                    source.failures = source.failures.saturating_add(1);
+                }
+            }
+            let backoff = config
+                .interval
+                .saturating_mul(2u32.pow(source.failures.min(6)))
+                .min(Duration::from_secs(3600));
+            source.next_attempt = Instant::now() + backoff;
+            tokio::time::sleep(Duration::from_millis(300)).await;
+        }
+        println!(
+            "OVH poll: {successes} subsidiary responses, {observations} observations; elapsed {}s",
+            started.elapsed().as_secs()
+        );
+        if successes > 0 || filters.is_empty() {
+            let health = state::sidecar(&config.path, ".health");
+            if let Err(error) = std::fs::write(health, "ok") {
+                eprintln!("Health write failed: {error}");
+            }
+        }
+        if force {
+            refreshed.send_modify(|generation| *generation = generation.saturating_add(1));
+        }
+        force = false;
+        tokio::select! {
+            _ = tokio::time::sleep(config.interval) => {},
+            _ = trigger.notified() => {
+                force = true;
+                let now = Instant::now();
+                for source in sources.values_mut().filter(|source| source.failures == 0) {
+                    let next = source.last_attempt.map_or(now, |last| last + Duration::from_secs(30));
+                    source.next_attempt = source.next_attempt.min(next);
+                }
+                let next = sources.values().filter(|source| source.failures == 0).map(|source| source.next_attempt).max().unwrap_or(now);
+                tokio::time::sleep_until(tokio::time::Instant::from_std(next)).await;
+            },
+        }
+    }
+}
+
+async fn shutdown() {
+    #[cfg(unix)]
+    {
+        if let Ok(mut term) =
+            tokio::signal::unix::signal(tokio::signal::unix::SignalKind::terminate())
+        {
+            tokio::select! { _ = tokio::signal::ctrl_c() => {}, _ = term.recv() => {} }
+            return;
+        }
+    }
+    let _ = tokio::signal::ctrl_c().await;
+}
+
+fn health(path: &Path, interval: Duration) -> bool {
+    std::fs::metadata(state::sidecar(path, ".health"))
+        .and_then(|m| m.modified())
+        .ok()
+        .and_then(|modified| SystemTime::now().duration_since(modified).ok())
+        .is_some_and(|age| age < interval.saturating_mul(4) + Duration::from_secs(180))
+}
+
+async fn run() -> Result<(), String> {
+    let config = Config::load()?;
+    if std::env::args().any(|arg| arg == "--health") {
+        if health(&config.path, config.interval) {
+            return Ok(());
+        }
+        return Err("Health check: no recent successful OVH poll".into());
+    }
+    let client = reqwest::Client::builder()
+        .timeout(Duration::from_secs(30))
+        .connect_timeout(Duration::from_secs(10))
+        .redirect(reqwest::redirect::Policy::none())
+        .user_agent("vps-checker/0.1.0")
+        .build()
+        .map_err(|_| "HTTP client creation failed")?;
+    let mut store = Store::open(&config.path)?;
+    match std::fs::remove_file(state::sidecar(&config.path, ".health")) {
+        Ok(()) => {}
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
+        Err(error) => return Err(format!("Cannot reset health file: {error}")),
+    }
+    let mut next = store.data.clone();
+    next.initialize(&config);
+    store.commit(next)?;
+    let state = Arc::new(Mutex::new(store));
+    let trigger = Arc::new(Notify::new());
+    let (refreshed, refresh_receiver) = watch::channel(0u64);
+    let mut workers = JoinSet::new();
+    workers.spawn(monitor(
+        client.clone(),
+        config.clone(),
+        state.clone(),
+        trigger.clone(),
+        refreshed,
+    ));
+    if config.discord.is_some() {
+        workers.spawn(notify::worker(
+            client.clone(),
+            config.clone(),
+            state.clone(),
+            false,
+        ));
+    }
+    if config.telegram.is_some() {
+        workers.spawn(notify::worker(
+            client.clone(),
+            config.clone(),
+            state.clone(),
+            true,
+        ));
+        workers.spawn(telegram::worker(
+            client,
+            config,
+            state,
+            trigger,
+            refresh_receiver,
+        ));
+    }
+    tokio::select! {
+        _ = shutdown() => println!("Shutting down"),
+        result = workers.join_next() => { eprintln!("A service task ended unexpectedly: {}", result.is_some()); workers.shutdown().await; return Err("worker stopped".into()); },
+    }
+    workers.shutdown().await;
+    Ok(())
+}
+
+#[tokio::main]
+async fn main() {
+    if let Err(error) = run().await {
+        eprintln!("{error}");
+        std::process::exit(1);
+    }
+}

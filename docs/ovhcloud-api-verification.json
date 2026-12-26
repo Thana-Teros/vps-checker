@@ -1,0 +1,596 @@
+[
+  {
+    "host": "eu.api.ovh.com",
+    "subsidiary": "CZ",
+    "http": 200,
+    "models": 0,
+    "locations": [],
+    "linuxAvailable": [],
+    "windowsAvailable": [],
+    "remoteStorage": []
+  },
+  {
+    "host": "eu.api.ovh.com",
+    "subsidiary": "DE",
+    "http": 200,
+    "models": 10,
+    "locations": [
+      "ap-south-mum",
+      "ap-southeast-sgp",
+      "ap-southeast-syd",
+      "ca-east-bhs",
+      "eu-central-waw",
+      "eu-south-mil",
+      "eu-west-eri",
+      "eu-west-gra",
+      "eu-west-lim",
+      "eu-west-rbx",
+      "eu-west-sbg"
+    ],
+    "linuxAvailable": [],
+    "windowsAvailable": [
+      "ca-east-bhs"
+    ],
+    "remoteStorage": [
+      false,
+      true
+    ]
+  },
+  {
+    "host": "eu.api.ovh.com",
+    "subsidiary": "ES",
+    "http": 200,
+    "models": 10,
+    "locations": [
+      "ap-south-mum",
+      "ap-southeast-sgp",
+      "ap-southeast-syd",
+      "ca-east-bhs",
+      "eu-central-waw",
+      "eu-south-mil",
+      "eu-west-eri",
+      "eu-west-gra",
+      "eu-west-lim",
+      "eu-west-rbx",
+      "eu-west-sbg"
+    ],
+    "linuxAvailable": [],
+    "windowsAvailable": [
+      "ca-east-bhs"
+    ],
+    "remoteStorage": [
+      false,
+      true
+    ]
+  },
+  {
+    "host": "eu.api.ovh.com",
+    "subsidiary": "EU",
+    "http": 500,
+    "error": "{\"class\":\"Server::InternalServerError\",\"message\":\"Internal server error\"}"
+  },
+  {
+    "host": "eu.api.ovh.com",
+    "subsidiary": "FI",
+    "http": 200,
+    "models": 0,
+    "locations": [],
+    "linuxAvailable": [],
+    "windowsAvailable": [],
+    "remoteStorage": []
+  },
+  {
+    "host": "eu.api.ovh.com",
+    "subsidiary": "FR",
+    "http": 200,
+    "models": 10,
+    "locations": [
+      "ap-south-mum",
+      "ap-southeast-sgp",
+      "ap-southeast-syd",
+      "ca-east-bhs",
+      "eu-central-waw",
+      "eu-south-mil",
+      "eu-west-eri",
+      "eu-west-gra",
+      "eu-west-lim",
+      "eu-west-rbx",
+      "eu-west-sbg"
+    ],
+    "linuxAvailable": [],
+    "windowsAvailable": [
+      "ca-east-bhs"
+    ],
+    "remoteStorage": [
+      false,
+      true
+    ]
+  },
+  {
+    "host": "eu.api.ovh.com",
+    "subsidiary": "GB",
+    "http": 200,
+    "models": 10,
+    "locations": [
+      "ap-south-mum",
+      "ap-southeast-sgp",
+      "ap-southeast-syd",
+      "ca-east-bhs",
+      "eu-central-waw",
+      "eu-south-mil",
+      "eu-west-eri",
+      "eu-west-gra",
+      "eu-west-lim",
+      "eu-west-rbx",
+      "eu-west-sbg"
+    ],
+    "linuxAvailable": [],
+    "windowsAvailable": [
+      "ca-east-bhs"
+    ],
+    "remoteStorage": [
+      false,
+      true
+    ]
+  },
+  {
+    "host": "eu.api.ovh.com",
+    "subsidiary": "IE",
+    "http": 200,
+    "models": 10,
+    "locations": [
+      "ap-south-mum",
+      "ap-southeast-sgp",
+      "ap-southeast-syd",
+      "ca-east-bhs",
+      "eu-central-waw",
+      "eu-south-mil",
+      "eu-west-eri",
+      "eu-west-gra",
+      "eu-west-lim",
+      "eu-west-rbx",
+      "eu-west-sbg"
+    ],
+    "linuxAvailable": [],
+    "windowsAvailable": [
+      "ca-east-bhs"
+    ],
+    "remoteStorage": [
+      false,
+      true
+    ]
+  },
+  {
+    "host": "eu.api.ovh.com",
+    "subsidiary": "IT",
+    "http": 200,
+    "models": 10,
+    "locations": [
+      "ap-south-mum",
+      "ap-southeast-sgp",
+      "ap-southeast-syd",
+      "ca-east-bhs",
+      "eu-central-waw",
+      "eu-south-mil",
+      "eu-west-eri",
+      "eu-west-gra",
+      "eu-west-lim",
+      "eu-west-rbx",
+      "eu-west-sbg"
+    ],
+    "linuxAvailable": [],
+    "windowsAvailable": [
+      "ca-east-bhs"
+    ],
+    "remoteStorage": [
+      false,
+      true
+    ]
+  },
+  {
+    "host": "eu.api.ovh.com",
+    "subsidiary": "LT",
+    "http": 200,
+    "models": 0,
+    "locations": [],
+    "linuxAvailable": [],
+    "windowsAvailable": [],
+    "remoteStorage": []
+  },
+  {
+    "host": "eu.api.ovh.com",
+    "subsidiary": "MA",
+    "http": 200,
+    "models": 10,
+    "locations": [
+      "ap-south-mum",
+      "ap-southeast-sgp",
+      "ap-southeast-syd",
+      "ca-east-bhs",
+      "eu-central-waw",
+      "eu-south-mil",
+      "eu-west-eri",
+      "eu-west-gra",
+      "eu-west-lim",
+      "eu-west-rbx",
+      "eu-west-sbg"
+    ],
+    "linuxAvailable": [],
+    "windowsAvailable": [
+      "ca-east-bhs"
+    ],
+    "remoteStorage": [
+      false,
+      true
+    ]
+  },
+  {
+    "host": "eu.api.ovh.com",
+    "subsidiary": "NL",
+    "http": 200,
+    "models": 10,
+    "locations": [
+      "ap-south-mum",
+      "ap-southeast-sgp",
+      "ap-southeast-syd",
+      "ca-east-bhs",
+      "eu-central-waw",
+      "eu-south-mil",
+      "eu-west-eri",
+      "eu-west-gra",
+      "eu-west-lim",
+      "eu-west-rbx",
+      "eu-west-sbg"
+    ],
+    "linuxAvailable": [],
+    "windowsAvailable": [
+      "ca-east-bhs"
+    ],
+    "remoteStorage": [
+      false,
+      true
+    ]
+  },
+  {
+    "host": "eu.api.ovh.com",
+    "subsidiary": "PL",
+    "http": 200,
+    "models": 10,
+    "locations": [
+      "ap-south-mum",
+      "ap-southeast-sgp",
+      "ap-southeast-syd",
+      "ca-east-bhs",
+      "eu-central-waw",
+      "eu-south-mil",
+      "eu-west-eri",
+      "eu-west-gra",
+      "eu-west-lim",
+      "eu-west-rbx",
+      "eu-west-sbg"
+    ],
+    "linuxAvailable": [],
+    "windowsAvailable": [
+      "ca-east-bhs"
+    ],
+    "remoteStorage": [
+      false,
+      true
+    ]
+  },
+  {
+    "host": "eu.api.ovh.com",
+    "subsidiary": "PT",
+    "http": 200,
+    "models": 10,
+    "locations": [
+      "ap-south-mum",
+      "ap-southeast-sgp",
+      "ap-southeast-syd",
+      "ca-east-bhs",
+      "eu-central-waw",
+      "eu-south-mil",
+      "eu-west-eri",
+      "eu-west-gra",
+      "eu-west-lim",
+      "eu-west-rbx",
+      "eu-west-sbg"
+    ],
+    "linuxAvailable": [],
+    "windowsAvailable": [
+      "ca-east-bhs"
+    ],
+    "remoteStorage": [
+      false,
+      true
+    ]
+  },
+  {
+    "host": "eu.api.ovh.com",
+    "subsidiary": "SN",
+    "http": 200,
+    "models": 10,
+    "locations": [
+      "ap-south-mum",
+      "ap-southeast-sgp",
+      "ap-southeast-syd",
+      "ca-east-bhs",
+      "eu-central-waw",
+      "eu-south-mil",
+      "eu-west-eri",
+      "eu-west-gra",
+      "eu-west-lim",
+      "eu-west-rbx",
+      "eu-west-sbg"
+    ],
+    "linuxAvailable": [],
+    "windowsAvailable": [
+      "ca-east-bhs"
+    ],
+    "remoteStorage": [
+      false,
+      true
+    ]
+  },
+  {
+    "host": "eu.api.ovh.com",
+    "subsidiary": "TN",
+    "http": 200,
+    "models": 10,
+    "locations": [
+      "ap-south-mum",
+      "ap-southeast-sgp",
+      "ap-southeast-syd",
+      "ca-east-bhs",
+      "eu-central-waw",
+      "eu-south-mil",
+      "eu-west-eri",
+      "eu-west-gra",
+      "eu-west-lim",
+      "eu-west-rbx",
+      "eu-west-sbg"
+    ],
+    "linuxAvailable": [],
+    "windowsAvailable": [
+      "ca-east-bhs"
+    ],
+    "remoteStorage": [
+      false,
+      true
+    ]
+  },
+  {
+    "host": "api.us.ovhcloud.com",
+    "subsidiary": "US",
+    "http": 200,
+    "models": 10,
+    "locations": [
+      "us-east-vin",
+      "us-west-hil"
+    ],
+    "linuxAvailable": [],
+    "windowsAvailable": [
+      "us-east-vin",
+      "us-west-hil"
+    ],
+    "remoteStorage": [
+      false
+    ]
+  },
+  {
+    "host": "ca.api.ovh.com",
+    "subsidiary": "ASIA",
+    "http": 200,
+    "models": 10,
+    "locations": [
+      "ap-south-mum",
+      "ap-southeast-sgp",
+      "ap-southeast-syd",
+      "ca-east-bhs",
+      "eu-central-waw",
+      "eu-south-mil",
+      "eu-west-eri",
+      "eu-west-gra",
+      "eu-west-lim",
+      "eu-west-rbx",
+      "eu-west-sbg"
+    ],
+    "linuxAvailable": [],
+    "windowsAvailable": [
+      "ca-east-bhs"
+    ],
+    "remoteStorage": [
+      false,
+      true
+    ]
+  },
+  {
+    "host": "ca.api.ovh.com",
+    "subsidiary": "AU",
+    "http": 200,
+    "models": 10,
+    "locations": [
+      "ap-south-mum",
+      "ap-southeast-sgp",
+      "ap-southeast-syd",
+      "ca-east-bhs",
+      "eu-central-waw",
+      "eu-south-mil",
+      "eu-west-eri",
+      "eu-west-gra",
+      "eu-west-lim",
+      "eu-west-rbx",
+      "eu-west-sbg"
+    ],
+    "linuxAvailable": [],
+    "windowsAvailable": [
+      "ca-east-bhs"
+    ],
+    "remoteStorage": [
+      false,
+      true
+    ]
+  },
+  {
+    "host": "ca.api.ovh.com",
+    "subsidiary": "CA",
+    "http": 200,
+    "models": 10,
+    "locations": [
+      "ap-south-mum",
+      "ap-southeast-sgp",
+      "ap-southeast-syd",
+      "ca-east-bhs",
+      "eu-central-waw",
+      "eu-south-mil",
+      "eu-west-eri",
+      "eu-west-gra",
+      "eu-west-lim",
+      "eu-west-rbx",
+      "eu-west-sbg"
+    ],
+    "linuxAvailable": [],
+    "windowsAvailable": [
+      "ca-east-bhs"
+    ],
+    "remoteStorage": [
+      false,
+      true
+    ]
+  },
+  {
+    "host": "ca.api.ovh.com",
+    "subsidiary": "IN",
+    "http": 200,
+    "models": 10,
+    "locations": [
+      "ap-south-mum",
+      "ap-southeast-sgp",
+      "ap-southeast-syd",
+      "ca-east-bhs",
+      "eu-central-waw",
+      "eu-south-mil",
+      "eu-west-eri",
+      "eu-west-gra",
+      "eu-west-lim",
+      "eu-west-rbx",
+      "eu-west-sbg"
+    ],
+    "linuxAvailable": [],
+    "windowsAvailable": [
+      "ca-east-bhs"
+    ],
+    "remoteStorage": [
+      false,
+      true
+    ]
+  },
+  {
+    "host": "ca.api.ovh.com",
+    "subsidiary": "QC",
+    "http": 200,
+    "models": 10,
+    "locations": [
+      "ap-south-mum",
+      "ap-southeast-sgp",
+      "ap-southeast-syd",
+      "ca-east-bhs",
+      "eu-central-waw",
+      "eu-south-mil",
+      "eu-west-eri",
+      "eu-west-gra",
+      "eu-west-lim",
+      "eu-west-rbx",
+      "eu-west-sbg"
+    ],
+    "linuxAvailable": [],
+    "windowsAvailable": [
+      "ca-east-bhs"
+    ],
+    "remoteStorage": [
+      false,
+      true
+    ]
+  },
+  {
+    "host": "ca.api.ovh.com",
+    "subsidiary": "SG",
+    "http": 200,
+    "models": 10,
+    "locations": [
+      "ap-south-mum",
+      "ap-southeast-sgp",
+      "ap-southeast-syd",
+      "ca-east-bhs",
+      "eu-central-waw",
+      "eu-south-mil",
+      "eu-west-eri",
+      "eu-west-gra",
+      "eu-west-lim",
+      "eu-west-rbx",
+      "eu-west-sbg"
+    ],
+    "linuxAvailable": [],
+    "windowsAvailable": [
+      "ca-east-bhs"
+    ],
+    "remoteStorage": [
+      false,
+      true
+    ]
+  },
+  {
+    "host": "ca.api.ovh.com",
+    "subsidiary": "WE",
+    "http": 200,
+    "models": 10,
+    "locations": [
+      "ap-south-mum",
+      "ap-southeast-sgp",
+      "ap-southeast-syd",
+      "ca-east-bhs",
+      "eu-central-waw",
+      "eu-south-mil",
+      "eu-west-eri",
+      "eu-west-gra",
+      "eu-west-lim",
+      "eu-west-rbx",
+      "eu-west-sbg"
+    ],
+    "linuxAvailable": [],
+    "windowsAvailable": [
+      "ca-east-bhs"
+    ],
+    "remoteStorage": [
+      false,
+      true
+    ]
+  },
+  {
+    "host": "ca.api.ovh.com",
+    "subsidiary": "WS",
+    "http": 200,
+    "models": 10,
+    "locations": [
+      "ap-south-mum",
+      "ap-southeast-sgp",
+      "ap-southeast-syd",
+      "ca-east-bhs",
+      "eu-central-waw",
+      "eu-south-mil",
+      "eu-west-eri",
+      "eu-west-gra",
+      "eu-west-lim",
+      "eu-west-rbx",
+      "eu-west-sbg"
+    ],
+    "linuxAvailable": [],
+    "windowsAvailable": [
+      "ca-east-bhs"
+    ],
+    "remoteStorage": [
+      false,
+      true
+    ]
+  }
+]
