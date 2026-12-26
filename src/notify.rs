@@ -71,9 +71,16 @@ pub fn message(event: &Event) -> String {
     format!(
         "OVHcloud VPS stock\n{}\n{} UTC\n{}",
         description(event),
-        event.detected.format("%Y-%m-%d %H:%M:%S"),
+        timestamp(event),
         event.observation.offer_url()
     )
+}
+
+fn timestamp(event: &Event) -> String {
+    event
+        .detected
+        .format(&time::format_description::well_known::Rfc3339)
+        .unwrap_or_else(|_| event.detected.unix_timestamp().to_string())
 }
 
 fn description(event: &Event) -> String {
@@ -93,7 +100,7 @@ fn discord_payload(event: &Event) -> Value {
     } else {
         0xe74c3c
     };
-    json!({"embeds":[{"title":"OVHcloud VPS stock","description":description(event),"timestamp":event.detected.to_rfc3339(),"url":event.observation.offer_url(),"color":color}],"allowed_mentions":{"parse":[]}})
+    json!({"embeds":[{"title":"OVHcloud VPS stock","description":description(event),"timestamp":timestamp(event),"url":event.observation.offer_url(),"color":color}],"allowed_mentions":{"parse":[]}})
 }
 
 pub async fn send_event(

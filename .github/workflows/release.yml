@@ -45,18 +45,31 @@ jobs:
       - name: Publish validated images and multi-architecture manifest
         run: |
           image=ghcr.io/thana-teros/vps-checker
-          for tag in "$VERSION" "$VERSION-amd64" "$VERSION-arm64"; do
-            if docker buildx imagetools inspect "$image:$tag" >/dev/null 2>&1; then
-              echo "Immutable tag already exists: $tag"; exit 1
-            fi
-          done
+          : > arch-digests.txt
           for arch in amd64 arm64; do
             gunzip -c "image-$arch/checker-image.tar.gz" | docker load
             test "$(docker image inspect checker:test --format '{{.Architecture}}')" = "$arch"
-            docker tag checker:test "$image:$VERSION-$arch"
-            docker push "$image:$VERSION-$arch"
+            tag="$image:$VERSION-$arch"
+            local_id=$(docker image inspect checker:test --format '{{.Id}}')
+            if docker buildx imagetools inspect --raw "$tag" > existing.json 2>/dev/null; then
+              test "$(jq -r '.config.digest' existing.json)" = "$local_id" || { echo "Immutable tag differs: $tag"; exit 1; }
+            else
+              docker tag checker:test "$tag"
+              docker push "$tag"
+            fi
+            digest=$(docker buildx imagetools inspect "$tag" | awk '/^Digest:/ {print $2; exit}')
+            test -n "$digest"
+            echo "$digest" >> arch-digests.txt
           done
-          docker buildx imagetools create -t "$image:$VERSION" "$image:$VERSION-amd64" "$image:$VERSION-arm64"
+          if docker buildx imagetools inspect --raw "$image:$VERSION" > existing-index.json 2>/dev/null; then
+            jq -r '.manifests[].digest' existing-index.json | sort > existing-digests.txt
+            sort arch-digests.txt > expected-digests.txt
+            diff -u expected-digests.txt existing-digests.txt
+          else
+            amd64=$(sed -n '1p' arch-digests.txt)
+            arm64=$(sed -n '2p' arch-digests.txt)
+            docker buildx imagetools create -t "$image:$VERSION" "$image@$amd64" "$image@$arm64"
+          fi
           docker buildx imagetools inspect "$image:$VERSION" | tee digest.txt
           cat digest.txt >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v4

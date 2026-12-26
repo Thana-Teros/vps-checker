@@ -140,7 +140,10 @@ async fn monitor(
         );
         if successes > 0 || filters.is_empty() {
             let health = state::sidecar(&config.path, ".health");
-            if let Err(error) = std::fs::write(health, chrono::Utc::now().timestamp().to_string()) {
+            if let Err(error) = std::fs::write(
+                health,
+                time::OffsetDateTime::now_utc().unix_timestamp().to_string(),
+            ) {
                 eprintln!("Health write failed: {error}");
             }
         }

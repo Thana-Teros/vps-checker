@@ -78,12 +78,13 @@ jobs:
           docker network disconnect bridge checker-ci
           sleep 75
           docker network connect bridge checker-ci
+          reconnected=$(date +%s)
           recovered=false
           for i in $(seq 1 5); do
             sleep 60
             docker logs checker-ci 2>&1 | tail -20
             docker cp checker-ci:/data/state.json.health recovered-health
-            if test "$(cat recovered-health)" -gt "$prior" && docker exec checker-ci /usr/local/bin/vps-checker --health; then
+            if test "$(cat recovered-health)" -gt "$prior" && test "$(cat recovered-health)" -ge "$reconnected" && docker exec checker-ci /usr/local/bin/vps-checker --health; then
               recovered=true
               break
             fi

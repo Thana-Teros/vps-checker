@@ -2,7 +2,6 @@ use crate::{
     config::{Config, Filters},
     model::{Availability, Key, Observation},
 };
-use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
 use std::{
     collections::BTreeMap,
@@ -10,6 +9,7 @@ use std::{
     path::{Path, PathBuf},
     sync::Arc,
 };
+use time::OffsetDateTime;
 use tokio::sync::Mutex;
 
 #[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
@@ -23,7 +23,8 @@ pub struct Event {
     pub id: u64,
     pub target: Target,
     pub observation: Observation,
-    pub detected: DateTime<Utc>,
+    #[serde(with = "time::serde::rfc3339")]
+    pub detected: OffsetDateTime,
     pub initial: bool,
     #[serde(default)]
     pub subsidiaries: Vec<String>,
@@ -110,7 +111,7 @@ impl State {
         }
     }
 
-    fn enqueue(&mut self, target: Target, obs: &Observation, initial: bool, now: DateTime<Utc>) {
+    fn enqueue(&mut self, target: Target, obs: &Observation, initial: bool, now: OffsetDateTime) {
         if let Some(event) = self
             .queue
             .iter_mut()
@@ -148,7 +149,7 @@ impl State {
             .into_iter()
             .map(|o| (o.key.clone(), o))
             .collect();
-        let now = Utc::now();
+        let now = OffsetDateTime::now_utc();
         for obs in observations {
             let old = previous.get(&obs.key);
             let initial = old.is_none();
@@ -275,7 +276,7 @@ mod tests {
         let root = Path::new("target").join(format!(
             "vps-checker-test-{}-{}",
             std::process::id(),
-            Utc::now().timestamp_nanos_opt().unwrap()
+            OffsetDateTime::now_utc().unix_timestamp_nanos()
         ));
         let path = root.join("state.json");
         let mut store = Store::open(&path).unwrap();
