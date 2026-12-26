@@ -70,10 +70,30 @@ pub async fn deliver(
 pub fn message(event: &Event) -> String {
     format!(
         "OVHcloud VPS stock\n{}\n{} UTC\n{}",
-        event.observation.description(),
+        description(event),
         event.detected.format("%Y-%m-%d %H:%M:%S"),
         event.observation.offer_url()
     )
+}
+
+fn description(event: &Event) -> String {
+    let mut description = event.observation.description();
+    if event.subsidiaries.len() > 1 {
+        description.push_str(&format!(
+            "\nMatching subsidiary changes: {}",
+            event.subsidiaries.join(", ")
+        ));
+    }
+    description
+}
+
+fn discord_payload(event: &Event) -> Value {
+    let color = if event.observation.status == crate::model::Availability::Available {
+        0x2ecc71
+    } else {
+        0xe74c3c
+    };
+    json!({"embeds":[{"title":"OVHcloud VPS stock","description":description(event),"timestamp":event.detected.to_rfc3339(),"url":event.observation.offer_url(),"color":color}],"allowed_mentions":{"parse":[]}})
 }
 
 pub async fn send_event(
@@ -86,12 +106,7 @@ pub async fn send_event(
             let Some(url) = &config.discord else {
                 return Ok(());
             };
-            let color = if event.observation.status == crate::model::Availability::Available {
-                0x2ecc71
-            } else {
-                0xe74c3c
-            };
-            deliver(client, url, json!({"embeds":[{"title":"OVHcloud VPS stock","description":event.observation.description(),"timestamp":event.detected.to_rfc3339(),"url":event.observation.offer_url(),"color":color}],"allowed_mentions":{"parse":[]}}), config.dry_run).await
+            deliver(client, url, discord_payload(event), config.dry_run).await
         }
         Target::Telegram(chat) => {
             let Some(token) = &config.telegram else {
@@ -160,5 +175,45 @@ pub async fn worker(client: Client, config: Config, state: Shared, telegram: boo
         } else {
             delay = Duration::from_secs(1);
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::{
+        io::{Read, Write},
+        net::TcpListener,
+    };
+
+    #[tokio::test]
+    async fn handles_http_429_and_connection_error() {
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let url = format!("http://{}", listener.local_addr().unwrap());
+        let mock = std::thread::spawn(move || {
+            let (mut socket, _) = listener.accept().unwrap();
+            socket
+                .set_read_timeout(Some(Duration::from_secs(5)))
+                .unwrap();
+            let mut buffer = [0; 8192];
+            let size = socket.read(&mut buffer).unwrap();
+            assert!(String::from_utf8_lossy(&buffer[..size]).contains("POST / HTTP/1.1"));
+            let body = r#"{"parameters":{"retry_after":17}}"#;
+            write!(socket,"HTTP/1.1 429 Too Many Requests\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{}",body.len(),body).unwrap();
+        });
+        let client = Client::builder()
+            .no_proxy()
+            .timeout(Duration::from_secs(3))
+            .build()
+            .unwrap();
+        let error = deliver(&client, &url, json!({"test":true}), false)
+            .await
+            .err()
+            .unwrap();
+        assert_eq!(error.retry, Duration::from_secs(17));
+        assert!(!error.permanent);
+        mock.join().unwrap();
+        assert!(deliver(&client, &url, json!({}), false).await.is_err());
+        assert!(deliver(&client, &url, json!({}), true).await.is_ok());
     }
 }

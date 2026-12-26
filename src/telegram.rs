@@ -185,18 +185,17 @@ pub async fn worker(
         }
         delay = 2;
         for update in updates.result {
-            if let Some(message) = update.message {
-                if let Some(reply) =
+            if let Some(message) = update.message
+                && let Some(reply) =
                     handle(&config, &state, &message, &trigger, &mut refreshed).await
-                {
-                    for part in split_message(&reply) {
-                        if telegram_message(&client, &token, message.chat.id, &part, false)
-                            .await
-                            .is_err()
-                        {
-                            eprintln!("Telegram command response failed");
-                            break;
-                        }
+            {
+                for part in split_message(&reply) {
+                    if telegram_message(&client, &token, message.chat.id, &part, false)
+                        .await
+                        .is_err()
+                    {
+                        eprintln!("Telegram command response failed");
+                        break;
                     }
                 }
             }

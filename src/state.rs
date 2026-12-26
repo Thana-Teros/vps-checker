@@ -25,6 +25,8 @@ pub struct Event {
     pub observation: Observation,
     pub detected: DateTime<Utc>,
     pub initial: bool,
+    #[serde(default)]
+    pub subsidiaries: Vec<String>,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -109,6 +111,27 @@ impl State {
     }
 
     fn enqueue(&mut self, target: Target, obs: &Observation, initial: bool, now: DateTime<Utc>) {
+        if let Some(event) = self
+            .queue
+            .iter_mut()
+            .rev()
+            .take_while(|event| event.detected == now)
+            .find(|event| {
+                let key = &event.observation.key;
+                event.target == target
+                    && event.initial == initial
+                    && event.observation.status == obs.status
+                    && key.plan == obs.key.plan
+                    && key.code == obs.key.code
+                    && key.system == obs.key.system
+                    && key.remote_storage == obs.key.remote_storage
+            })
+        {
+            if !event.subsidiaries.contains(&obs.key.subsidiary) {
+                event.subsidiaries.push(obs.key.subsidiary.clone());
+            }
+            return;
+        }
         self.next_id = self.next_id.saturating_add(1);
         self.queue.push(Event {
             id: self.next_id,
@@ -116,6 +139,7 @@ impl State {
             observation: obs.clone(),
             detected: now,
             initial,
+            subsidiaries: vec![obs.key.subsidiary.clone()],
         });
     }
 
@@ -222,5 +246,46 @@ mod tests {
         c.telegram = Some("fake".into());
         state.apply(vec![obs(Availability::Available)], &c);
         assert_eq!(state.queue[0].target, Target::Telegram(123));
+    }
+
+    #[test]
+    fn groups_identical_subsidiary_events_but_preserves_individual_stock() {
+        let mut config = config();
+        config.telegram = None;
+        let mut state = State::default();
+        let mut a = obs(Availability::Unavailable);
+        let mut b = a.clone();
+        b.key.subsidiary = "CA".into();
+        state.apply(vec![a.clone(), b.clone()], &config);
+        a.status = Availability::Available;
+        b.status = Availability::Available;
+        state.apply(vec![a.clone(), b.clone()], &config);
+        assert_eq!(state.queue.len(), 1);
+        assert_eq!(state.queue[0].subsidiaries, vec!["FR", "CA"]);
+        assert_eq!(state.observations.len(), 2);
+        a.status = Availability::Unavailable;
+        state.apply(vec![a], &config);
+        assert_eq!(state.queue.len(), 2);
+        assert_eq!(state.queue[1].subsidiaries, vec!["FR"]);
+        assert!(state.observations.contains(&b));
+    }
+
+    #[test]
+    fn state_file_recovers_after_restart_and_rejects_corruption() {
+        let root = Path::new("target").join(format!(
+            "vps-checker-test-{}-{}",
+            std::process::id(),
+            Utc::now().timestamp_nanos_opt().unwrap()
+        ));
+        let path = root.join("state.json");
+        let mut store = Store::open(&path).unwrap();
+        let mut state = State::default();
+        state.apply(vec![obs(Availability::Available)], &config());
+        store.commit(state).unwrap();
+        let reopened = Store::open(&path).unwrap();
+        assert_eq!(reopened.data.observations.len(), 1);
+        std::fs::write(&path, "invalid-json").unwrap();
+        assert!(Store::open(&path).is_err());
+        std::fs::remove_dir_all(root).unwrap();
     }
 }

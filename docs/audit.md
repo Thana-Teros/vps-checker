@@ -20,6 +20,7 @@ Les 25 filiales listées dans le catalogue public ont été interrogées sur les
 - Les modèles 2027 ont des lignes distinctes par stockage (remoteStorage). Les doublons exacts peuvent être éliminés à partir de cette clé.
 - Le catalogue public `/v1/order/catalog/public/vps` a répondu sur FR, CA, ASIA et US avec des produits commerciaux et leurs plan codes. Les nouveaux endpoints plan codes et vpsPlans ont répondu sur FR et CA mais ont refusé US (HTTP 400). Le catalogue public est utilisé pour la découverte.
 - Le catalogue comprend également des familles historiques VPS Starter, Value, Essential, Comfort, Elite et VLE. Leur présence indique une référence catalogue, sans garantie d'achat ou de stock actuel.
+- Une requête agrégée contenant les 41 plans canoniques découverts dans les catalogues FR et US a retourné 41 modèles sur chacune de ces deux filiales (HTTP 200) avec les états available et out-of-stock.
 - 13 codes de datacenters distincts ont été observés : 7 en Europe, 3 en Asie/Pacifique, 1 au Canada et 2 aux USA.
 
 Documentation officielle : [API VPS catalogue](https://developers.eu.ovhcloud.com/reference/bare-metal-cloud/vps/catalog/), [API Noms et codes du catalogue](https://developers.eu.ovhcloud.com/reference/product-catalog/), [API VPS produit](https://developers.eu.ovhcloud.com/reference/product-catalog/bare-metal-cloud/vps/).

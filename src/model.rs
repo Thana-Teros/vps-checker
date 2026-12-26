@@ -35,19 +35,16 @@ pub struct Observation {
 }
 
 impl Observation {
-    pub fn selected(&self, filters: &Filters) -> bool {
-        let region = self
-            .key
+    pub fn region(&self) -> &str {
+        self.key
             .code
             .rsplit_once('-')
-            .map_or(self.key.code.as_str(), |(prefix, _)| prefix);
-        let model = self
-            .key
-            .plan
-            .rsplit_once("-model")
-            .map(|(_, number)| format!("vps-{number}"));
-        (matches(&filters.models, &self.key.plan)
-            || model.is_some_and(|m| matches(&filters.models, &m)))
+            .map_or(self.key.code.as_str(), |(prefix, _)| prefix)
+    }
+
+    pub fn selected(&self, filters: &Filters) -> bool {
+        let region = self.region();
+        filters.selects_plan(&self.key.plan)
             && (matches(&filters.centers, &self.center)
                 || matches(&filters.centers, &self.key.code))
             && (matches(&filters.regions, region)
@@ -70,11 +67,12 @@ impl Observation {
             "local"
         };
         format!(
-            "{} ({}) | {} ({}) | {} | {} | storage: {} | {}",
+            "{} ({}) | {} ({}) | region: {} | subsidiary: {} | {} | storage: {} | {}",
             self.name,
             self.key.plan,
             self.center,
             self.key.code,
+            self.region(),
             self.key.subsidiary,
             self.key.system,
             storage,

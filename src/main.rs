@@ -66,6 +66,7 @@ async fn monitor(
         };
         let mut successes = 0;
         let mut observations = 0;
+        let mut batch = Vec::new();
         let started = Instant::now();
         for (&subsidiary, source) in &mut sources {
             let active: Vec<_> = filters
@@ -108,19 +109,9 @@ async fn monitor(
             match result {
                 Ok(rows) => {
                     observations += rows.len();
-                    let mut store = state.lock().await;
-                    let mut next = store.data.clone();
-                    next.apply(rows, &config);
-                    match store.commit(next) {
-                        Ok(()) => {
-                            successes += 1;
-                            source.failures = 0;
-                        }
-                        Err(error) => {
-                            eprintln!("Persisting stock failed: {error}");
-                            source.failures = source.failures.saturating_add(1);
-                        }
-                    }
+                    batch.extend(rows);
+                    successes += 1;
+                    source.failures = 0;
                 }
                 Err(error) => {
                     eprintln!("{subsidiary}: {error}");
@@ -134,13 +125,22 @@ async fn monitor(
             source.next_attempt = Instant::now() + backoff;
             tokio::time::sleep(Duration::from_millis(300)).await;
         }
+        if !batch.is_empty() {
+            let mut store = state.lock().await;
+            let mut next = store.data.clone();
+            next.apply(batch, &config);
+            if let Err(error) = store.commit(next) {
+                eprintln!("Persisting stock failed: {error}");
+                successes = 0;
+            }
+        }
         println!(
             "OVH poll: {successes} subsidiary responses, {observations} observations; elapsed {}s",
             started.elapsed().as_secs()
         );
         if successes > 0 || filters.is_empty() {
             let health = state::sidecar(&config.path, ".health");
-            if let Err(error) = std::fs::write(health, "ok") {
+            if let Err(error) = std::fs::write(health, chrono::Utc::now().timestamp().to_string()) {
                 eprintln!("Health write failed: {error}");
             }
         }
@@ -186,6 +186,10 @@ fn health(path: &Path, interval: Duration) -> bool {
 }
 
 async fn run() -> Result<(), String> {
+    if std::env::args().any(|arg| arg == "--version") {
+        println!("vps-checker {}", env!("CARGO_PKG_VERSION"));
+        return Ok(());
+    }
     let config = Config::load()?;
     if std::env::args().any(|arg| arg == "--health") {
         if health(&config.path, config.interval) {

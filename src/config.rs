@@ -135,10 +135,10 @@ impl Config {
             .map(|v| v.parse::<i64>().map_err(|_| "Invalid TELEGRAM_CHAT_ID"))
             .transpose()?;
         let mut allowed_chats = ids("TELEGRAM_ALLOWED_CHAT_IDS")?;
-        if let Some(chat) = chat {
-            if !allowed_chats.contains(&chat) {
-                allowed_chats.push(chat);
-            }
+        if let Some(chat) = chat
+            && !allowed_chats.contains(&chat)
+        {
+            allowed_chats.push(chat);
         }
         let allowed_users = ids("TELEGRAM_ALLOWED_USER_IDS")?;
         if telegram.is_some() && allowed_chats.is_empty() && allowed_users.is_empty() {

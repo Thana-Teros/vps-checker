@@ -1,15 +1,15 @@
-name: CI and container release
+name: Validate Rust and container images
 on:
   push:
     branches: [main, "dev/**"]
-    tags: ["v*"]
+    paths-ignore: ["VERSIONS.md"]
   pull_request:
   workflow_dispatch:
 permissions:
   contents: read
 concurrency:
   group: ci-${{ github.ref }}
-  cancel-in-progress: false
+  cancel-in-progress: true
 jobs:
   rust:
     runs-on: ubuntu-latest
@@ -27,25 +27,30 @@ jobs:
           cargo install cargo-audit --locked
           cargo audit
   docker:
-    needs: rust
     runs-on: ubuntu-latest
     strategy:
       matrix:
-        platform: [linux/amd64, linux/arm64]
+        arch: [amd64, arm64]
     steps:
       - uses: actions/checkout@v4
       - uses: docker/setup-qemu-action@v3
       - uses: docker/setup-buildx-action@v3
       - name: Build and load
-        run: docker buildx build --platform "${{ matrix.platform }}" --load -t checker:test .
+        run: docker buildx build --platform "linux/${{ matrix.arch }}" --load -t checker:test .
       - name: Smoke test and image size
         run: |
-          docker image inspect checker:test --format '{{.Os}}/{{.Architecture}} {{.Size}} bytes user={{.Config.User}}'
-          docker run --rm -e DRY_RUN=true checker:test --health && exit 1 || true
+          docker image inspect checker:test --format '{{.Os}}/{{.Architecture}} {{.Size}} bytes user={{.Config.User}}' | tee image-size.txt
+          version=$(sed -n 's/^version = "\([^"]*\)"/\1/p' Cargo.toml)
+          test "$(docker run --rm checker:test --version)" = "vps-checker $version"
+          set +e
+          docker run --rm -e DRY_RUN=true checker:test --health
+          status=$?
+          set -e
+          test "$status" = 1
           cp .env.example .env
           docker compose --env-file .env.example config --quiet
       - name: Real read-only API and stability test
-        if: matrix.platform == 'linux/amd64'
+        if: matrix.arch == 'amd64'
         run: |
           docker volume create checker-ci-state
           docker run -d --name checker-ci --read-only --cap-drop ALL --security-opt no-new-privileges -v checker-ci-state:/data -e DRY_RUN=true -e CHECK_INTERVAL_SECONDS=60 checker:test
@@ -55,57 +60,43 @@ jobs:
             test "$(docker inspect --format '{{.State.Running}}' checker-ci)" = true
           done
           docker exec checker-ci /usr/local/bin/vps-checker --health
-          docker logs checker-ci > run.log 2>&1
+          docker cp checker-ci:/data/state.json.health prior-health
+          prior=$(cat prior-health)
+          docker network disconnect bridge checker-ci
+          sleep 75
+          docker network connect bridge checker-ci
+          recovered=false
+          for i in $(seq 1 5); do
+            sleep 60
+            docker logs checker-ci 2>&1 | tail -20
+            docker cp checker-ci:/data/state.json.health recovered-health
+            if test "$(cat recovered-health)" -gt "$prior" && docker exec checker-ci /usr/local/bin/vps-checker --health; then
+              recovered=true
+              break
+            fi
+          done
+          test "$recovered" = true
+          docker exec checker-ci /usr/local/bin/vps-checker --health
           docker restart checker-ci
           sleep 90
           docker exec checker-ci /usr/local/bin/vps-checker --health
+          docker logs checker-ci > run.log 2>&1
           docker stop checker-ci
           test "$(docker inspect --format '{{.State.ExitCode}}' checker-ci)" = 0
+      - name: Retain tested image
+        run: docker save checker:test | gzip > checker-image.tar.gz
       - uses: actions/upload-artifact@v4
-        if: always() && matrix.platform == 'linux/amd64'
         with:
-          name: docker-measurements
+          name: image-${{ matrix.arch }}
+          path: checker-image.tar.gz
+          retention-days: 7
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: measurements-${{ matrix.arch }}
           path: |
+            image-size.txt
             measurements.txt
             run.log
           if-no-files-found: ignore
-  publish:
-    if: startsWith(github.ref, 'refs/tags/v')
-    needs: [rust, docker]
-    runs-on: ubuntu-latest
-    permissions:
-      contents: read
-      packages: write
-    steps:
-      - uses: actions/checkout@v4
-      - uses: docker/setup-qemu-action@v3
-      - uses: docker/setup-buildx-action@v3
-      - uses: docker/login-action@v3
-        with:
-          registry: ghcr.io
-          username: ${{ github.actor }}
-          password: ${{ secrets.GITHUB_TOKEN }}
-      - name: Validate version and ensure tag is not already published
-        run: |
-          version="${GITHUB_REF_NAME#v}"
-          grep -qx "version = \"$version\"" Cargo.toml
-          if docker buildx imagetools inspect "ghcr.io/thana-teros/vps-checker:$version" >/dev/null 2>&1; then
-            echo "Version already exists"; exit 1
-          fi
-          echo "VERSION=$version" >> "$GITHUB_ENV"
-      - uses: docker/build-push-action@v6
-        id: publish
-        with:
-          context: .
-          platforms: linux/amd64,linux/arm64
-          push: true
-          tags: ghcr.io/thana-teros/vps-checker:${{ env.VERSION }}
-      - name: Record immutable digest
-        run: |
-          echo 'Image digest: ${{ steps.publish.outputs.digest }}' | tee digest.txt
-          cat digest.txt >> "$GITHUB_STEP_SUMMARY"
-      - uses: actions/upload-artifact@v4
-        with:
-          name: image-digest
-          path: digest.txt
 

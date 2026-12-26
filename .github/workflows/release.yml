@@ -1,0 +1,66 @@
+name: Publish tested image
+on:
+  push:
+    tags: ["v*"]
+permissions:
+  contents: read
+  actions: read
+  packages: write
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Find successful validation of this exact commit
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          version="${GITHUB_REF_NAME#v}"
+          grep -qx "version = \"$version\"" Cargo.toml
+          run=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs?head_sha=$GITHUB_SHA&status=success&per_page=30" --jq '.workflow_runs | map(select(.event == "push" and .conclusion == "success")) | .[0].id // empty')
+          test -n "$run"
+          echo "VERSION=$version" >> "$GITHUB_ENV"
+          echo "VALIDATED_RUN=$run" >> "$GITHUB_ENV"
+      - uses: actions/download-artifact@v4
+        with:
+          name: image-amd64
+          path: image-amd64
+          run-id: ${{ env.VALIDATED_RUN }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+      - uses: actions/download-artifact@v4
+        with:
+          name: image-arm64
+          path: image-arm64
+          run-id: ${{ env.VALIDATED_RUN }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Publish validated images and multi-architecture manifest
+        run: |
+          image=ghcr.io/thana-teros/vps-checker
+          for tag in "$VERSION" "$VERSION-amd64" "$VERSION-arm64"; do
+            if docker buildx imagetools inspect "$image:$tag" >/dev/null 2>&1; then
+              echo "Immutable tag already exists: $tag"; exit 1
+            fi
+          done
+          for arch in amd64 arm64; do
+            gunzip -c "image-$arch/checker-image.tar.gz" | docker load
+            test "$(docker image inspect checker:test --format '{{.Architecture}}')" = "$arch"
+            docker tag checker:test "$image:$VERSION-$arch"
+            docker push "$image:$VERSION-$arch"
+          done
+          docker buildx imagetools create -t "$image:$VERSION" "$image:$VERSION-amd64" "$image:$VERSION-arm64"
+          docker buildx imagetools inspect "$image:$VERSION" | tee digest.txt
+          cat digest.txt >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: image-digest
+          path: digest.txt
+
