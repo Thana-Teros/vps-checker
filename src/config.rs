@@ -82,6 +82,7 @@ impl Filters {
 
 #[derive(Clone)]
 pub struct Config {
+    pub language: String,
     pub discord: Option<String>,
     pub telegram: Option<String>,
     pub chat: Option<i64>,
@@ -116,6 +117,12 @@ impl Config {
 
     pub fn load() -> Result<Self, String> {
         let _ = dotenvy::dotenv();
+        let language = get("NOTIFICATION_LANGUAGE")
+            .unwrap_or_else(|| "en".into())
+            .to_lowercase();
+        if language != "en" && language != "fr" {
+            return Err("NOTIFICATION_LANGUAGE must be en or fr".into());
+        }
         let discord = get("DISCORD_WEBHOOK");
         let telegram = get("TELEGRAM_BOT_TOKEN");
         let dry_run = as_bool("DRY_RUN", false)?;
@@ -160,6 +167,7 @@ impl Config {
         };
         filters.validate()?;
         Ok(Self {
+            language,
             discord,
             telegram,
             chat,

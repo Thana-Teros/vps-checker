@@ -6,7 +6,7 @@ Ce projet original a été conçu après analyse fonctionnelle de [nashdv/vps-ch
 
 ## Déploiement
 
-Version initiale validée : **0.1.0**. Le [package GHCR privé](https://github.com/Thana-Teros/vps-checker/pkgs/container/vps-checker) contient les images testées pour Linux amd64 et arm64. Les digests et résultats sont consignés dans [VERSIONS.md](VERSIONS.md).
+Version actuelle : **0.2.0**. Le [package GHCR privé](https://github.com/Thana-Teros/vps-checker/pkgs/container/vps-checker) contient les images testées pour Linux amd64 et arm64. Les digests et résultats sont consignés dans [VERSIONS.md](VERSIONS.md).
 
 1. Créer un token d'accès GitHub disposant de `read:packages` et se connecter à GHCR (package privé).
 2. Copier `.env.example` vers `.env` puis configurer Discord, Telegram, ou les deux.
@@ -23,6 +23,8 @@ docker compose logs -f
 Le fichier Compose fixe le tag de version et monte le volume d'état sur `/data`. Conserver ce volume entre redémarrages. Les réglages des chats, instantanés des états et notifications en attente y sont persistés. Ne pas exécuter deux instances sur un même volume ou avec le même bot. Les secrets se trouvent uniquement dans les variables d'environnement de l'instance.
 
 ### Configuration
+
+Pour les alertes Discord, renseigner `NOTIFICATION_LANGUAGE=fr` ou `NOTIFICATION_LANGUAGE=en` dans `.env`. L'anglais est la valeur par défaut. Docker Compose transmet ce réglage au conteneur. Les messages et commandes Telegram restent en anglais. Les alertes Discord affichent le nom complet du modèle, sa disponibilité, sa localisation, son système, son stockage et les filiales concernées.
 
 Les paramètres sont détaillés dans [`.env.example`](.env.example). Les modèles sont découverts à partir du catalogue public, par filiale, au démarrage et à chaque actualisation du catalogue (six heures par défaut, réglable par CATALOG_REFRESH_SECONDS, minimum cinq minutes). Avec WATCHED_MODELS=all, les nouveaux modèles canoniques détectés sont intégrés automatiquement sans mettre à jour l'application. Les états sont récupérés via l'API agrégée de datacenters. Les modèles historiques peuvent être spécifiés via leur code exact. Les alias `vps-1`, `vps-2` correspondent au numéro de modèle indépendamment de la génération.
 

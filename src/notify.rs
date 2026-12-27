@@ -94,15 +94,66 @@ fn description(event: &Event) -> String {
     description
 }
 
-fn discord_payload(event: &Event) -> Value {
-    let color = if event.observation.status == crate::model::Availability::Available {
-        0x2ecc71
-    } else {
-        0xe74c3c
+fn discord_payload(event: &Event, language: &str) -> Value {
+    let obs = &event.observation;
+    let available = obs.status == crate::model::Availability::Available;
+    let (title, status, location, system, market, storage) = match (language, available) {
+        ("fr", true) => (
+            "VPS OVHcloud — disponible",
+            "Disponible",
+            "Localisation",
+            "Système",
+            "Filiales",
+            "Stockage",
+        ),
+        ("fr", false) => (
+            "VPS OVHcloud — indisponible",
+            "Indisponible",
+            "Localisation",
+            "Système",
+            "Filiales",
+            "Stockage",
+        ),
+        (_, true) => (
+            "OVHcloud VPS — available",
+            "Available",
+            "Location",
+            "System",
+            "Subsidiaries",
+            "Storage",
+        ),
+        (_, false) => (
+            "OVHcloud VPS — unavailable",
+            "Unavailable",
+            "Location",
+            "System",
+            "Subsidiaries",
+            "Storage",
+        ),
     };
-    json!({"embeds":[{"title":"OVHcloud VPS stock","description":description(event),"timestamp":timestamp(event),"url":event.observation.offer_url(),"color":color}],"allowed_mentions":{"parse":[]}})
+    let subsidiaries = if event.subsidiaries.is_empty() {
+        obs.key.subsidiary.clone()
+    } else {
+        event.subsidiaries.join(", ")
+    };
+    let storage_value = match (language, obs.key.remote_storage) {
+        ("fr", true) => "Distant",
+        ("fr", false) => "Local",
+        (_, true) => "Remote",
+        _ => "Local",
+    };
+    json!({"embeds":[{
+        "title": title,
+        "description": format!("**{}** · **{}**", obs.name, status),
+        "fields": [
+            {"name":location,"value":format!("{} · {} ({})",obs.center,obs.region(),obs.key.code),"inline":true},
+            {"name":system,"value":obs.key.system.to_uppercase(),"inline":true},
+            {"name":storage,"value":storage_value,"inline":true},
+            {"name":market,"value":subsidiaries,"inline":false}
+        ],
+        "timestamp":timestamp(event),"url":obs.offer_url(),"color":if available {0x2ecc71} else {0xe74c3c}
+    }],"allowed_mentions":{"parse":[]}})
 }
-
 pub async fn send_event(
     client: &Client,
     config: &Config,
@@ -113,7 +164,13 @@ pub async fn send_event(
             let Some(url) = &config.discord else {
                 return Ok(());
             };
-            deliver(client, url, discord_payload(event), config.dry_run).await
+            deliver(
+                client,
+                url,
+                discord_payload(event, &config.language),
+                config.dry_run,
+            )
+            .await
         }
         Target::Telegram(chat) => {
             let Some(token) = &config.telegram else {
@@ -188,10 +245,58 @@ pub async fn worker(client: Client, config: Config, state: Shared, telegram: boo
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::model::{Availability, Key, Observation};
     use std::{
         io::{Read, Write},
         net::TcpListener,
     };
+
+    #[test]
+    fn discord_embeds_show_full_model_and_localized_details() {
+        let event = Event {
+            id: 1,
+            target: Target::Discord,
+            observation: Observation {
+                key: Key {
+                    subsidiary: "FR".into(),
+                    plan: "vps-2027-model2".into(),
+                    code: "ca-east-bhs".into(),
+                    system: "windows".into(),
+                    remote_storage: false,
+                },
+                name: "VPS-2 2027".into(),
+                center: "BHS".into(),
+                status: Availability::Available,
+            },
+            detected: time::OffsetDateTime::UNIX_EPOCH,
+            initial: false,
+            subsidiaries: vec!["FR".into(), "CA".into()],
+        };
+        let french = discord_payload(&event, "fr");
+        let english = discord_payload(&event, "en");
+        assert_eq!(french["embeds"][0]["title"], "VPS OVHcloud — disponible");
+        assert_eq!(english["embeds"][0]["title"], "OVHcloud VPS — available");
+        for payload in [&french, &english] {
+            let embed = &payload["embeds"][0];
+            assert!(
+                embed["description"]
+                    .as_str()
+                    .unwrap()
+                    .contains("VPS-2 2027")
+            );
+            assert!(embed["fields"].to_string().contains("ca-east-bhs"));
+            assert!(embed["fields"].to_string().contains("FR, CA"));
+            assert!(embed["fields"].to_string().contains("WINDOWS"));
+            assert!(embed["timestamp"].is_string());
+            assert!(embed["url"].is_string());
+        }
+        let mut unavailable = event.clone();
+        unavailable.observation.status = Availability::Unavailable;
+        assert_eq!(
+            discord_payload(&unavailable, "fr")["embeds"][0]["title"],
+            "VPS OVHcloud — indisponible"
+        );
+    }
 
     #[tokio::test]
     async fn handles_http_429_and_connection_error() {

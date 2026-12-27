@@ -1,5 +1,14 @@
 # Versions
 
+## 0.2.0 — validation en cours
+
+Alertes Discord restructurées, nom commercial complet du modèle et langues française et anglaise via `NOTIFICATION_LANGUAGE`. Les commandes et alertes Telegram conservent leur langue existante.
+
+- Tag Git prévu : `v0.2.0`.
+- Image prévue : `ghcr.io/thana-teros/vps-checker:0.2.0`.
+- Digest et tests de publication : en attente de validation.
+- Images 0.1.0 archivées localement depuis les artefacts CI exacts. SHA-256 des archives ZIP : amd64 `3b1630d7a04cdbaf903b1b12a01e624965df8eb16f2900724a0580decf8368ad`, arm64 `fb43fd71de5c9858220c0f759a07a285dacd66bd682e1e5f01fbd051d73e36fe`.
+
 ## 0.1.0 — validée et publiée le 26 décembre 2026
 
 Première application Rust originale. Aucun livrable antérieur à archiver dans ce nouveau dépôt privé.

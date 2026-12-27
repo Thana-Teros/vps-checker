@@ -204,7 +204,7 @@ async fn run() -> Result<(), String> {
         .timeout(Duration::from_secs(30))
         .connect_timeout(Duration::from_secs(10))
         .redirect(reqwest::redirect::Policy::none())
-        .user_agent("vps-checker/0.1.0")
+        .user_agent(concat!("vps-checker/", env!("CARGO_PKG_VERSION")))
         .build()
         .map_err(|_| "HTTP client creation failed")?;
     let mut store = Store::open(&config.path)?;

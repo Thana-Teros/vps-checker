@@ -192,6 +192,7 @@ mod tests {
 
     fn config() -> Config {
         Config {
+            language: "en".into(),
             discord: Some("fake".into()),
             telegram: Some("fake".into()),
             chat: Some(123),

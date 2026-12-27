@@ -1,6 +1,6 @@
 [package]
 name = "vps-checker"
-version = "0.1.0"
+version = "0.2.0"
 edition = "2024"
 publish = false
 
@@ -16,4 +16,5 @@ dotenvy = "0.15"
 strip = true
 lto = "thin"
 codegen-units = 1
+
 

@@ -1,10 +1,11 @@
 services:
   vps-checker:
-    image: ghcr.io/thana-teros/vps-checker:0.1.0
+    image: ghcr.io/thana-teros/vps-checker:0.2.0
     restart: unless-stopped
     env_file: .env
     environment:
       STATE_FILE: /data/state.json
+      NOTIFICATION_LANGUAGE: ${NOTIFICATION_LANGUAGE:-en}
     volumes:
       - vps-checker-state:/data
     read_only: true
@@ -15,4 +16,6 @@ services:
     stop_grace_period: 30s
 volumes:
   vps-checker-state:
+
+
 
