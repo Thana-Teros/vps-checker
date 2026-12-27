@@ -4,9 +4,10 @@ COPY Cargo.toml Cargo.lock ./
 COPY src ./src
 RUN cargo build --release --locked &&     mkdir -p /data && chown 65532:65532 /data
 
-FROM gcr.io/distroless/cc-debian12:nonroot
+FROM gcr.io/distroless/cc-debian12:nonroot@sha256:9dac0a79194e45a7da0158a9c6da57b217585af0786db3845d1f0ec1a0dd182f
 LABEL org.opencontainers.image.source="https://github.com/Thana-Teros/vps-checker"
 COPY --from=build /build/target/release/vps-checker /usr/local/bin/vps-checker
+COPY LICENSE THIRD-PARTY-NOTICES.txt /usr/share/doc/vps-checker/
 COPY --from=build --chown=65532:65532 /data /data
 ENV STATE_FILE=/data/state.json
 USER 65532:65532

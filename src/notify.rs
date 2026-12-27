@@ -209,7 +209,17 @@ async fn telegram_notification(
     dry_run: bool,
 ) -> Result<(), DeliveryError> {
     let url = format!("https://api.telegram.org/bot{token}/sendMessage");
-    deliver(client, &url, json!({"chat_id":chat,"text":text,"parse_mode":"HTML","link_preview_options":{"is_disabled":true}}), dry_run).await
+    deliver(
+        client,
+        &url,
+        telegram_notification_body(chat, text),
+        dry_run,
+    )
+    .await
+}
+
+fn telegram_notification_body(chat: i64, text: &str) -> Value {
+    json!({"chat_id":chat,"text":text,"parse_mode":"HTML","link_preview_options":{"is_disabled":true}})
 }
 pub async fn telegram_message(
     client: &Client,
@@ -321,6 +331,32 @@ mod tests {
         let telegram = telegram_event(&event, "fr");
         assert!(telegram.contains("<a href="));
         assert!(telegram.contains("Beauharnois [BHS]"));
+        for language in ["fr", "en"] {
+            for status in [Availability::Available, Availability::Unavailable] {
+                let mut sample = event.clone();
+                sample.observation.status = status;
+                let text = telegram_event(&sample, language);
+                let body = telegram_notification_body(123, &text);
+                let expected = match (language, status) {
+                    ("fr", Availability::Available) => "VPS OVHcloud — disponible",
+                    ("fr", Availability::Unavailable) => "VPS OVHcloud — indisponible",
+                    (_, Availability::Available) => "OVHcloud VPS — available",
+                    _ => "OVHcloud VPS — unavailable",
+                };
+                assert_eq!(body["parse_mode"], "HTML");
+                assert_eq!(body["chat_id"], 123);
+                assert!(text.contains(expected));
+                assert!(text.contains("Beauharnois [BHS] (ca-east)"));
+                assert!(text.contains("/vps/configurator/?planCode=vps-2027-model2"));
+                assert!(text.contains("00:00:00 UTC"));
+                let embed = discord_payload(&sample, language);
+                assert_eq!(embed["embeds"][0]["title"], expected);
+            }
+        }
+        let mut special = event.clone();
+        special.observation.name = "VPS <3 & \"4\"".into();
+        let text = telegram_event(&special, "fr");
+        assert!(text.contains("VPS &lt;3 &amp; &quot;4&quot;"));
         let mut different = event.clone();
         different.show_system = Some(true);
         assert!(telegram_event(&different, "en").contains("WINDOWS"));

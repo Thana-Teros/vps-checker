@@ -1,5 +1,13 @@
 # Versions
 
+## 0.3.1 — validation en cours
+
+- Licence du code original : GNU GPL version 3 ou ultérieure (`GPL-3.0-or-later`). Les licences des dépendances sont conservées et documentées individuellement dans `docs/licences-dependances.md` et `THIRD-PARTY-NOTICES.txt`.
+- L'image comprend les licences du projet et les notices tierces. L'image distroless de base est épinglée à son digest et ses paquets sont recensés.
+- Deux messages Discord réels de test ont été envoyés et observés, en français et en anglais. Les messages Telegram sont vérifiés par tests locaux sans envoi réel.
+- Tag Git prévu : `v0.3.1`, image prévue : `ghcr.io/thana-teros/vps-checker:0.3.1`. Digest en attente.
+- Images 0.3.0 archivées depuis les artefacts CI exacts. SHA-256 des archives ZIP : amd64 `2ecdb5d7e8857024fc3c5567791f3083790511297d3f89c079882a642e401ae9`, arm64 `1df32b5748b698e2da803a3eb22b5a3450801fce0b7160603cbb379967e5a802`.
+
 ## 0.3.0 — validée et publiée le 27 décembre 2026
 
 Alertes compactes en français et en anglais sur Discord et Telegram, liens vers les configurateurs et noms des localités. Le système, le stockage et les filiales sont précisés en cas de différence de disponibilité. Les langues peuvent être choisies séparément avec `DISCORD_LANGUAGE` et `TELEGRAM_LANGUAGE` et reprennent `NOTIFICATION_LANGUAGE` si elles sont vides.

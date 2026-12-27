@@ -6,7 +6,7 @@ Ce projet original a été conçu après analyse fonctionnelle de [nashdv/vps-ch
 
 ## Déploiement
 
-Version actuelle : **0.3.0**. Le [package GHCR privé](https://github.com/Thana-Teros/vps-checker/pkgs/container/vps-checker) contient les images testées pour Linux amd64 et arm64. Les digests et résultats sont consignés dans [VERSIONS.md](VERSIONS.md).
+Version actuelle : **0.3.1**. Le [package GHCR privé](https://github.com/Thana-Teros/vps-checker/pkgs/container/vps-checker) contient les images testées pour Linux amd64 et arm64. Les digests et résultats sont consignés dans [VERSIONS.md](VERSIONS.md).
 
 1. Créer un token d'accès GitHub disposant de `read:packages` et se connecter à GHCR (package privé).
 2. Copier `.env.example` vers `.env` puis configurer Discord, Telegram, ou les deux.
@@ -50,6 +50,10 @@ Les anciennes variables `DISCORD_WEBHOOK`, `WATCHED_DATACENTERS`, `TELEGRAM_BOT_
 ### Mise à jour et retour à une version
 
 Éditer le tag explicite de l'image dans le Compose et utiliser `docker compose pull && docker compose up -d`. Conserver une sauvegarde du volume avant changement de version. Pour revenir en arrière, remettre l'ancien tag ou le digest enregistré dans VERSIONS.md et restaurer le volume correspondant si le format d'état a changé. Le package GHCR reste privé.
+
+## Licence
+
+Le code original de VPS Checker est distribué sous licence GNU GPL version 3 ou toute version ultérieure, identifiée par `GPL-3.0-or-later`. Le texte figure dans [LICENSE](LICENSE). Les dépendances conservent leurs licences et mentions respectives, répertoriées dans [l'inventaire des dépendances](docs/licences-dependances.md) et [les notices tierces](THIRD-PARTY-NOTICES.txt). Les fichiers de licence et de notices sont inclus dans l'image sous `/usr/share/doc/vps-checker/`.
 
 ## Développement
 

@@ -1,6 +1,6 @@
 services:
   vps-checker:
-    image: ghcr.io/thana-teros/vps-checker:0.3.0
+    image: ghcr.io/thana-teros/vps-checker:0.3.1
     restart: unless-stopped
     env_file: .env
     environment:

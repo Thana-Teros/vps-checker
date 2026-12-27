@@ -47,6 +47,12 @@ jobs:
           status=$?
           set -e
           test "$status" = 1
+          container=$(docker create checker:test --version)
+          docker cp "$container:/usr/share/doc/vps-checker/LICENSE" checked-license
+          docker cp "$container:/usr/share/doc/vps-checker/THIRD-PARTY-NOTICES.txt" checked-notices
+          docker rm "$container"
+          cmp LICENSE checked-license
+          cmp THIRD-PARTY-NOTICES.txt checked-notices
           cp .env.example .env
           docker compose --env-file .env.example config --quiet
       - name: Real read-only API and stability test
