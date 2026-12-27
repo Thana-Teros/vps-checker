@@ -82,7 +82,8 @@ impl Filters {
 
 #[derive(Clone)]
 pub struct Config {
-    pub language: String,
+    pub discord_language: String,
+    pub telegram_language: String,
     pub discord: Option<String>,
     pub telegram: Option<String>,
     pub chat: Option<i64>,
@@ -122,6 +123,17 @@ impl Config {
             .to_lowercase();
         if language != "en" && language != "fr" {
             return Err("NOTIFICATION_LANGUAGE must be en or fr".into());
+        }
+        let discord_language = get("DISCORD_LANGUAGE")
+            .unwrap_or_else(|| language.clone())
+            .to_lowercase();
+        let telegram_language = get("TELEGRAM_LANGUAGE")
+            .unwrap_or_else(|| language.clone())
+            .to_lowercase();
+        if !["en", "fr"].contains(&discord_language.as_str())
+            || !["en", "fr"].contains(&telegram_language.as_str())
+        {
+            return Err("DISCORD_LANGUAGE and TELEGRAM_LANGUAGE must be en or fr".into());
         }
         let discord = get("DISCORD_WEBHOOK");
         let telegram = get("TELEGRAM_BOT_TOKEN");
@@ -167,7 +179,8 @@ impl Config {
         };
         filters.validate()?;
         Ok(Self {
-            language,
+            discord_language,
+            telegram_language,
             discord,
             telegram,
             chat,

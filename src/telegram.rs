@@ -39,7 +39,7 @@ fn authorized(config: &Config, chat: i64, user: Option<i64>) -> bool {
         || (chat > 0 && user == Some(chat) && config.allowed_users.contains(&chat))
 }
 
-fn selected_text(filters: &Filters) -> String {
+fn selected_text(filters: &Filters, language: &str) -> String {
     let label = |v: &[String]| {
         if v.is_empty() {
             "all".into()
@@ -47,12 +47,28 @@ fn selected_text(filters: &Filters) -> String {
             v.join(", ")
         }
     };
+    let heading = if language == "fr" {
+        ["Modèles", "Systèmes", "Datacenters", "Régions", "Filiales"]
+    } else {
+        [
+            "Models",
+            "Systems",
+            "Datacenters",
+            "Regions",
+            "Subsidiaries",
+        ]
+    };
     format!(
-        "Models: {}\nSystems: {}\nDatacenters: {}\nRegions: {}\nSubsidiaries: {}",
+        "{}: {}\n{}: {}\n{}: {}\n{}: {}\n{}: {}",
+        heading[0],
         label(&filters.models),
+        heading[1],
         label(&filters.systems),
+        heading[2],
         label(&filters.centers),
+        heading[3],
         label(&filters.regions),
+        heading[4],
         label(&filters.subsidiaries)
     )
 }
@@ -97,32 +113,40 @@ async fn handle(
         watching: false,
     });
     let reply = match cmd {
+        "/start" | "/help" if config.telegram_language == "fr" => "VPS Checker OVHcloud\n/settings — afficher les filtres\n/models <codes|all> — modèles\n/systems <linux,windows|all> — systèmes\n/datacenters <codes|all> — datacenters\n/regions <préfixes|all> — régions\n/subsidiaries <codes|all> — filiales\n/check — consulter le stock\n/watch — activer la surveillance\n/stop — arrêter la surveillance\n/id — identifiant du chat".into(),
         "/start" | "/help" => "OVHcloud VPS Checker\n/settings — current filters\n/models <codes|all>\n/systems <linux,windows|all>\n/datacenters <codes|all>\n/regions <prefixes|all>\n/subsidiaries <codes|all>\n/check — latest stock, refresh requested\n/watch — enable alerts\n/stop — disable alerts\n/id — chat ID".into(),
-        "/settings" => format!("{}\nMonitoring: {}", selected_text(&settings.filters), settings.watching),
+        "/settings" => format!("{}\n{}: {}", selected_text(&settings.filters, &config.telegram_language), if config.telegram_language == "fr" { "Surveillance" } else { "Monitoring" }, if settings.watching { if config.telegram_language == "fr" { "activée" } else { "enabled" } } else if config.telegram_language == "fr" { "arrêtée" } else { "disabled" }),
         "/id" => chat.to_string(),
-        "/watch" => { settings.watching = true; trigger.notify_one(); "Monitoring enabled.".into() },
-        "/stop" => { settings.watching = false; next.queue.retain(|e| e.target != crate::state::Target::Telegram(chat)); "Monitoring disabled.".into() },
+        "/watch" => { settings.watching = true; trigger.notify_one(); if config.telegram_language == "fr" { "Surveillance activée." } else { "Monitoring enabled." }.into() },
+        "/stop" => { settings.watching = false; next.queue.retain(|e| e.target != crate::state::Target::Telegram(chat)); if config.telegram_language == "fr" { "Surveillance arrêtée." } else { "Monitoring disabled." }.into() },
         "/models" | "/systems" | "/datacenters" | "/regions" | "/subsidiaries" => match update_filters(&mut settings.filters, cmd, args) {
-            Ok(()) => { trigger.notify_one(); selected_text(&settings.filters) },
-            Err(e) => e,
+            Ok(()) => { trigger.notify_one(); selected_text(&settings.filters, &config.telegram_language) },
+            Err(e) => if config.telegram_language == "fr" { match e.as_str() { "Supply a comma-separated list or all." => "Indiquez une liste séparée par des virgules ou all.", "Systems must be linux or windows" => "Les systèmes doivent être linux ou windows.", "Unknown OVH subsidiary" => "Filiale OVHcloud inconnue.", _ => "Filtre invalide." }.into() } else { e },
         },
         "/check" => {
             let filters = settings.filters.clone();
-            if let Err(error) = store.commit(next) { eprintln!("State storage error: {error}"); return Some("State storage error.".into()); }
+            if let Err(error) = store.commit(next) { eprintln!("State storage error: {error}"); return Some(if config.telegram_language == "fr" { "Erreur de sauvegarde des données." } else { "State storage error." }.into()); }
             drop(store);
             refreshed.borrow_and_update();
             trigger.notify_one();
             let completed = tokio::time::timeout(Duration::from_secs(90), refreshed.changed()).await.is_ok_and(|result| result.is_ok());
             let store = state.lock().await;
-            let rows: Vec<_> = store.data.observations.iter().filter(|o| o.selected(&filters) && o.status == crate::model::Availability::Available).map(|o| o.description()).collect();
-            let title = if completed { "Latest successful observations (unreachable subsidiaries may be stale)" } else { "Refresh still pending — cached observations" };
-            return Some(if rows.is_empty() { format!("{title}: no available stock reported.") } else { format!("{title}:\n{}",rows.join("\n")) });
+            let rows: Vec<_> = store.data.observations.iter().filter(|o| o.selected(&filters) && o.status == crate::model::Availability::Available).map(|o| format!("{} — {} · {} · {} · {}", o.name, o.location(&config.telegram_language), o.key.system.to_uppercase(), o.key.subsidiary, if o.key.remote_storage { if config.telegram_language == "fr" { "stockage distant" } else { "remote storage" } } else if config.telegram_language == "fr" { "stockage local" } else { "local storage" })).collect();
+            let title = match (config.telegram_language.as_str(), completed) { ("fr", true) => "Dernières observations reçues (certaines filiales peuvent être obsolètes)", ("fr", false) => "Actualisation en cours — observations mémorisées", (_, true) => "Latest successful observations (unreachable subsidiaries may be stale)", _ => "Refresh still pending — cached observations" };
+            return Some(if rows.is_empty() { format!("{title}: {}", if config.telegram_language == "fr" { "aucun stock disponible signalé." } else { "no available stock reported." }) } else { format!("{title}:\n{}",rows.join("\n")) });
         }
         _ => return None,
     };
     if let Err(error) = store.commit(next) {
         eprintln!("Failed to store Telegram settings: {error}");
-        return Some("State storage error.".into());
+        return Some(
+            if config.telegram_language == "fr" {
+                "Erreur de sauvegarde des données."
+            } else {
+                "State storage error."
+            }
+            .into(),
+        );
     }
     Some(reply)
 }

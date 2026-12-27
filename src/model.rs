@@ -56,30 +56,6 @@ impl Observation {
             && matches(&filters.subsidiaries, &self.key.subsidiary)
     }
 
-    pub fn description(&self) -> String {
-        let status = match self.status {
-            Availability::Available => "available",
-            Availability::Unavailable => "out of stock",
-        };
-        let storage = if self.key.remote_storage {
-            "remote"
-        } else {
-            "local"
-        };
-        format!(
-            "{} ({}) | {} ({}) | region: {} | subsidiary: {} | {} | storage: {} | {}",
-            self.name,
-            self.key.plan,
-            self.center,
-            self.key.code,
-            self.region(),
-            self.key.subsidiary,
-            self.key.system,
-            storage,
-            status
-        )
-    }
-
     pub fn offer_url(&self) -> String {
         let base = match self.key.subsidiary.as_str() {
             "US" => "https://us.ovhcloud.com/vps/",
@@ -91,7 +67,48 @@ impl Observation {
             "IN" => "https://www.ovhcloud.com/en-in/vps/",
             _ => "https://www.ovhcloud.com/en/vps/",
         };
-        base.to_owned()
+        let mut url = match reqwest::Url::parse(base) {
+            Ok(url) => url,
+            Err(_) => return base.to_owned(),
+        };
+        url.set_path(&format!("{}configurator/", url.path()));
+        url.query_pairs_mut()
+            .append_pair("planCode", &self.key.plan);
+        url.into()
+    }
+
+    pub fn location(&self, language: &str) -> String {
+        let (city, abbreviation) = match self.key.code.as_str() {
+            "ca-east-bhs" => ("Beauharnois", "BHS"),
+            "eu-west-gra" => ("Gravelines", "GRA"),
+            "eu-west-rbx" => ("Roubaix", "RBX"),
+            "eu-west-sbg" => ("Strasbourg", "SBG"),
+            "eu-west-lim" => ("Limburg", "LIM"),
+            "eu-west-eri" => ("Erith", "ERI"),
+            "eu-central-waw" => (
+                if language == "fr" {
+                    "Varsovie"
+                } else {
+                    "Warsaw"
+                },
+                "WAW",
+            ),
+            "eu-south-mil" => ("Milan", "MIL"),
+            "ap-southeast-sgp" => (
+                if language == "fr" {
+                    "Singapour"
+                } else {
+                    "Singapore"
+                },
+                "SGP",
+            ),
+            "ap-southeast-syd" => ("Sydney", "SYD"),
+            "ap-south-mum" => ("Mumbai", "YNM"),
+            "us-east-vin" => ("Vint Hill", "VIN"),
+            "us-west-hil" => ("Hillsboro", "HIL"),
+            _ => return format!("{} ({})", self.center, self.key.code),
+        };
+        format!("{} [{}] ({})", city, abbreviation, self.region())
     }
 }
 

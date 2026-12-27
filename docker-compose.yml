@@ -1,11 +1,13 @@
 services:
   vps-checker:
-    image: ghcr.io/thana-teros/vps-checker:0.2.0
+    image: ghcr.io/thana-teros/vps-checker:0.3.0
     restart: unless-stopped
     env_file: .env
     environment:
       STATE_FILE: /data/state.json
       NOTIFICATION_LANGUAGE: ${NOTIFICATION_LANGUAGE:-en}
+      DISCORD_LANGUAGE: ${DISCORD_LANGUAGE:-}
+      TELEGRAM_LANGUAGE: ${TELEGRAM_LANGUAGE:-}
     volumes:
       - vps-checker-state:/data
     read_only: true

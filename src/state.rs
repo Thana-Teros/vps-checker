@@ -28,6 +28,12 @@ pub struct Event {
     pub initial: bool,
     #[serde(default)]
     pub subsidiaries: Vec<String>,
+    #[serde(default)]
+    pub show_system: Option<bool>,
+    #[serde(default)]
+    pub show_storage: Option<bool>,
+    #[serde(default)]
+    pub show_subsidiaries: Option<bool>,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -124,7 +130,6 @@ impl State {
                     && event.observation.status == obs.status
                     && key.plan == obs.key.plan
                     && key.code == obs.key.code
-                    && key.system == obs.key.system
                     && key.remote_storage == obs.key.remote_storage
             })
         {
@@ -141,6 +146,9 @@ impl State {
             detected: now,
             initial,
             subsidiaries: vec![obs.key.subsidiary.clone()],
+            show_system: None,
+            show_storage: None,
+            show_subsidiaries: None,
         });
     }
 
@@ -182,6 +190,43 @@ impl State {
             previous.insert(obs.key.clone(), obs);
         }
         self.observations = previous.into_values().collect();
+        for event in &mut self.queue {
+            if event.detected != now {
+                continue;
+            }
+            let key = &event.observation.key;
+            let subsidiaries = if event.subsidiaries.is_empty() {
+                vec![key.subsidiary.as_str()]
+            } else {
+                event.subsidiaries.iter().map(String::as_str).collect()
+            };
+            event.show_system = Some(subsidiaries.iter().any(|subsidiary| {
+                let counterpart = self.observations.iter().find(|item| {
+                    item.key.subsidiary == *subsidiary
+                        && item.key.plan == key.plan
+                        && item.key.code == key.code
+                        && item.key.remote_storage == key.remote_storage
+                        && item.key.system != key.system
+                });
+                counterpart.is_none_or(|item| item.status != event.observation.status)
+            }));
+            event.show_storage = Some(self.observations.iter().any(|item| {
+                item.key.subsidiary == key.subsidiary
+                    && item.key.plan == key.plan
+                    && item.key.code == key.code
+                    && item.key.system == key.system
+                    && item.key.remote_storage != key.remote_storage
+                    && item.status != event.observation.status
+            }));
+            event.show_subsidiaries = Some(self.observations.iter().any(|item| {
+                item.key.subsidiary != key.subsidiary
+                    && item.key.plan == key.plan
+                    && item.key.code == key.code
+                    && item.key.system == key.system
+                    && item.key.remote_storage == key.remote_storage
+                    && item.status != event.observation.status
+            }));
+        }
     }
 }
 
@@ -192,7 +237,8 @@ mod tests {
 
     fn config() -> Config {
         Config {
-            language: "en".into(),
+            discord_language: "en".into(),
+            telegram_language: "en".into(),
             discord: Some("fake".into()),
             telegram: Some("fake".into()),
             chat: Some(123),
@@ -270,6 +316,29 @@ mod tests {
         assert_eq!(state.queue.len(), 2);
         assert_eq!(state.queue[1].subsidiaries, vec!["FR"]);
         assert!(state.observations.contains(&b));
+    }
+
+    #[test]
+    fn system_is_hidden_only_when_the_other_system_has_the_same_known_stock() {
+        let mut config = config();
+        config.telegram = None;
+        let mut state = State::default();
+        let linux = obs(Availability::Unavailable);
+        let mut windows = linux.clone();
+        windows.key.system = "windows".into();
+        state.apply(vec![linux.clone(), windows.clone()], &config);
+        let mut available = linux.clone();
+        available.status = Availability::Available;
+        state.apply(vec![available.clone()], &config);
+        assert_eq!(state.queue.last().unwrap().show_system, Some(true));
+        state.queue.clear();
+        windows.status = Availability::Available;
+        state.apply(vec![windows], &config);
+        assert_eq!(state.queue.last().unwrap().show_system, Some(false));
+        state.queue.clear();
+        available.status = Availability::Unavailable;
+        state.apply(vec![available], &config);
+        assert_eq!(state.queue.last().unwrap().show_system, Some(true));
     }
 
     #[test]

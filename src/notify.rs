@@ -67,92 +67,105 @@ pub async fn deliver(
     })
 }
 
-pub fn message(event: &Event) -> String {
-    format!(
-        "OVHcloud VPS stock\n{}\n{} UTC\n{}",
-        description(event),
-        timestamp(event),
-        event.observation.offer_url()
-    )
+fn escape_html(value: &str) -> String {
+    value
+        .replace('&', "&amp;")
+        .replace('<', "&lt;")
+        .replace('>', "&gt;")
+        .replace('"', "&quot;")
 }
 
-fn timestamp(event: &Event) -> String {
-    event
-        .detected
-        .format(&time::format_description::well_known::Rfc3339)
-        .unwrap_or_else(|_| event.detected.unix_timestamp().to_string())
-}
-
-fn description(event: &Event) -> String {
-    let mut description = event.observation.description();
-    if event.subsidiaries.len() > 1 {
-        description.push_str(&format!(
-            "\nMatching subsidiary changes: {}",
-            event.subsidiaries.join(", ")
-        ));
-    }
-    description
-}
-
-fn discord_payload(event: &Event, language: &str) -> Value {
+fn event_text(event: &Event, language: &str) -> (String, String, String) {
     let obs = &event.observation;
     let available = obs.status == crate::model::Availability::Available;
-    let (title, status, location, system, market, storage) = match (language, available) {
+    let (title, status, at, location) = match (language, available) {
         ("fr", true) => (
             "VPS OVHcloud — disponible",
-            "Disponible",
+            "disponible",
+            "à",
             "Localisation",
-            "Système",
-            "Filiales",
-            "Stockage",
         ),
         ("fr", false) => (
             "VPS OVHcloud — indisponible",
-            "Indisponible",
+            "indisponible",
+            "à",
             "Localisation",
-            "Système",
-            "Filiales",
-            "Stockage",
         ),
-        (_, true) => (
-            "OVHcloud VPS — available",
-            "Available",
-            "Location",
-            "System",
-            "Subsidiaries",
-            "Storage",
-        ),
+        (_, true) => ("OVHcloud VPS — available", "available", "at", "Location"),
         (_, false) => (
             "OVHcloud VPS — unavailable",
-            "Unavailable",
+            "unavailable",
+            "at",
             "Location",
-            "System",
-            "Subsidiaries",
-            "Storage",
         ),
     };
-    let subsidiaries = if event.subsidiaries.is_empty() {
-        obs.key.subsidiary.clone()
+    let system = if event.show_system.unwrap_or(true) {
+        format!(" · {}", obs.key.system.to_uppercase())
     } else {
-        event.subsidiaries.join(", ")
+        String::new()
     };
-    let storage_value = match (language, obs.key.remote_storage) {
-        ("fr", true) => "Distant",
-        ("fr", false) => "Local",
-        (_, true) => "Remote",
-        _ => "Local",
+    let storage = if event.show_storage.unwrap_or(true) {
+        match (language, obs.key.remote_storage) {
+            ("fr", true) => " · stockage distant",
+            ("fr", false) => " · stockage local",
+            (_, true) => " · remote storage",
+            _ => " · local storage",
+        }
+    } else {
+        ""
     };
-    json!({"embeds":[{
-        "title": title,
-        "description": format!("**{}** · **{}**", obs.name, status),
-        "fields": [
-            {"name":location,"value":format!("{} · {} ({})",obs.center,obs.region(),obs.key.code),"inline":true},
-            {"name":system,"value":obs.key.system.to_uppercase(),"inline":true},
-            {"name":storage,"value":storage_value,"inline":true},
-            {"name":market,"value":subsidiaries,"inline":false}
-        ],
-        "timestamp":timestamp(event),"url":obs.offer_url(),"color":if available {0x2ecc71} else {0xe74c3c}
-    }],"allowed_mentions":{"parse":[]}})
+    let market = if event.show_subsidiaries.unwrap_or(true) {
+        let subsidiaries = if event.subsidiaries.is_empty() {
+            obs.key.subsidiary.clone()
+        } else {
+            event.subsidiaries.join(", ")
+        };
+        format!(" · {}", subsidiaries)
+    } else {
+        String::new()
+    };
+    let time = event.detected.time();
+    let line = format!(
+        "{} {} {} {:02}:{:02}:{:02} UTC{}{}{}",
+        obs.name,
+        status,
+        at,
+        time.hour(),
+        time.minute(),
+        time.second(),
+        system,
+        storage,
+        market
+    );
+    (
+        title.into(),
+        line,
+        format!("{} : {}", location, obs.location(language)),
+    )
+}
+
+fn discord_payload(event: &Event, language: &str) -> Value {
+    let (title, line, location) = event_text(event, language);
+    let obs = &event.observation;
+    let url = obs.offer_url();
+    let description = format!(
+        "[{}](<{}>)\n{}",
+        line.replace('[', "\\[").replace(']', "\\]"),
+        url,
+        location
+    );
+    json!({"embeds":[{"title":title,"description":description,"color":if obs.status == crate::model::Availability::Available {0x2ecc71} else {0xe74c3c}}],"allowed_mentions":{"parse":[]}})
+}
+
+fn telegram_event(event: &Event, language: &str) -> String {
+    let (title, line, location) = event_text(event, language);
+    format!(
+        "<b>{}</b>\n<a href=\"{}\">{}</a>\n{}",
+        escape_html(&title),
+        escape_html(&event.observation.offer_url()),
+        escape_html(&line),
+        escape_html(&location)
+    )
 }
 pub async fn send_event(
     client: &Client,
@@ -167,7 +180,7 @@ pub async fn send_event(
             deliver(
                 client,
                 url,
-                discord_payload(event, &config.language),
+                discord_payload(event, &config.discord_language),
                 config.dry_run,
             )
             .await
@@ -176,11 +189,28 @@ pub async fn send_event(
             let Some(token) = &config.telegram else {
                 return Ok(());
             };
-            telegram_message(client, token, chat, &message(event), config.dry_run).await
+            telegram_notification(
+                client,
+                token,
+                chat,
+                &telegram_event(event, &config.telegram_language),
+                config.dry_run,
+            )
+            .await
         }
     }
 }
 
+async fn telegram_notification(
+    client: &Client,
+    token: &str,
+    chat: i64,
+    text: &str,
+    dry_run: bool,
+) -> Result<(), DeliveryError> {
+    let url = format!("https://api.telegram.org/bot{token}/sendMessage");
+    deliver(client, &url, json!({"chat_id":chat,"text":text,"parse_mode":"HTML","link_preview_options":{"is_disabled":true}}), dry_run).await
+}
 pub async fn telegram_message(
     client: &Client,
     token: &str,
@@ -271,6 +301,9 @@ mod tests {
             detected: time::OffsetDateTime::UNIX_EPOCH,
             initial: false,
             subsidiaries: vec!["FR".into(), "CA".into()],
+            show_system: Some(false),
+            show_storage: Some(false),
+            show_subsidiaries: Some(false),
         };
         let french = discord_payload(&event, "fr");
         let english = discord_payload(&event, "en");
@@ -278,18 +311,30 @@ mod tests {
         assert_eq!(english["embeds"][0]["title"], "OVHcloud VPS — available");
         for payload in [&french, &english] {
             let embed = &payload["embeds"][0];
-            assert!(
-                embed["description"]
-                    .as_str()
-                    .unwrap()
-                    .contains("VPS-2 2027")
-            );
-            assert!(embed["fields"].to_string().contains("ca-east-bhs"));
-            assert!(embed["fields"].to_string().contains("FR, CA"));
-            assert!(embed["fields"].to_string().contains("WINDOWS"));
-            assert!(embed["timestamp"].is_string());
-            assert!(embed["url"].is_string());
+            let text = embed["description"].as_str().unwrap();
+            assert!(text.contains("VPS-2 2027"));
+            assert!(text.contains("Beauharnois [BHS] (ca-east)"));
+            assert!(text.contains("vps-2027-model2"));
+            assert!(!text.contains("WINDOWS"));
+            assert!(embed.get("url").is_none());
         }
+        let telegram = telegram_event(&event, "fr");
+        assert!(telegram.contains("<a href="));
+        assert!(telegram.contains("Beauharnois [BHS]"));
+        let mut different = event.clone();
+        different.show_system = Some(true);
+        assert!(telegram_event(&different, "en").contains("WINDOWS"));
+        different.observation.key.code = "ap-southeast-sgp".into();
+        different.observation.key.subsidiary = "SG".into();
+        let english = telegram_event(&different, "en");
+        let french = telegram_event(&different, "fr");
+        assert!(english.contains("Singapore [SGP] (ap-southeast)"));
+        assert!(french.contains("Singapour [SGP] (ap-southeast)"));
+        assert!(english.contains("en-sg/vps/configurator/?planCode=vps-2027-model2"));
+        different.show_storage = Some(true);
+        different.show_subsidiaries = Some(true);
+        assert!(telegram_event(&different, "fr").contains("stockage local"));
+        assert!(telegram_event(&different, "en").contains("local storage"));
         let mut unavailable = event.clone();
         unavailable.observation.status = Availability::Unavailable;
         assert_eq!(

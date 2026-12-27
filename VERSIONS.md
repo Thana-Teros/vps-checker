@@ -1,5 +1,13 @@
 # Versions
 
+## 0.3.0 — validation en cours
+
+Alertes compactes en français et en anglais sur Discord et Telegram, liens vers les configurateurs et noms des localités. Le système, le stockage et les filiales sont précisés en cas de différence de disponibilité. Les langues peuvent être choisies séparément avec `DISCORD_LANGUAGE` et `TELEGRAM_LANGUAGE` et reprennent `NOTIFICATION_LANGUAGE` si elles sont vides.
+
+- Tag Git prévu : `v0.3.0`.
+- Image prévue : `ghcr.io/thana-teros/vps-checker:0.3.0`.
+- Images exactes 0.2.0 archivées localement, SHA-256 des archives CI ZIP : amd64 `64503e6b275a103a96103e23402addee8ff4546f8c0debb1633ccc0c93177b35`, arm64 `a39df6100d392ae96595ee07f9e193d4e342e219ae42caab48e611149eaf92e4`.
+- Validation et digest : en attente.
 ## 0.2.0 — validée et publiée le 27 décembre 2026
 
 Alertes Discord restructurées, nom commercial complet du modèle et langues française et anglaise via `NOTIFICATION_LANGUAGE`. Les commandes et alertes Telegram conservent leur langue existante.

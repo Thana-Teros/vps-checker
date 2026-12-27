@@ -6,7 +6,7 @@ Ce projet original a été conçu après analyse fonctionnelle de [nashdv/vps-ch
 
 ## Déploiement
 
-Version actuelle : **0.2.0**. Le [package GHCR privé](https://github.com/Thana-Teros/vps-checker/pkgs/container/vps-checker) contient les images testées pour Linux amd64 et arm64. Les digests et résultats sont consignés dans [VERSIONS.md](VERSIONS.md).
+Version actuelle : **0.3.0**. Le [package GHCR privé](https://github.com/Thana-Teros/vps-checker/pkgs/container/vps-checker) contient les images testées pour Linux amd64 et arm64. Les digests et résultats sont consignés dans [VERSIONS.md](VERSIONS.md).
 
 1. Créer un token d'accès GitHub disposant de `read:packages` et se connecter à GHCR (package privé).
 2. Copier `.env.example` vers `.env` puis configurer Discord, Telegram, ou les deux.
@@ -24,7 +24,9 @@ Le fichier Compose fixe le tag de version et monte le volume d'état sur `/data`
 
 ### Configuration
 
-Pour les alertes Discord, renseigner `NOTIFICATION_LANGUAGE=fr` ou `NOTIFICATION_LANGUAGE=en` dans `.env`. L'anglais est la valeur par défaut. Docker Compose transmet ce réglage au conteneur. Les messages et commandes Telegram restent en anglais. Les alertes Discord affichent le nom complet du modèle, sa disponibilité, sa localisation, son système, son stockage et les filiales concernées.
+Renseigner `DISCORD_LANGUAGE=fr` et `TELEGRAM_LANGUAGE=en` dans `.env` pour choisir chaque langue indépendamment. Les valeurs acceptées sont `fr` et `en`. Une valeur vide reprend `NOTIFICATION_LANGUAGE`, qui vaut `en` par défaut. Les alertes affichent le modèle, son état, l'heure UTC et la localité, avec un lien vers le configurateur du modèle. Le système apparaît lorsque les états Linux et Windows diffèrent ou que l'état de l'autre système est inconnu. Les filiales et les variantes de stockage apparaissent lorsque leurs disponibilités diffèrent et restent distinguées dans les observations et les filtres. Les alertes enregistrées avant la mise à jour affichent ces précisions par précaution.
+
+Les abréviations des localités observées sont BHS (Beauharnois), GRA (Gravelines), RBX (Roubaix), SBG (Strasbourg), LIM (Limburg), ERI (Erith), WAW (Varsovie), MIL (Milan), SGP (Singapour), SYD (Sydney), YNM (Mumbai), VIN (Vint Hill) et HIL (Hillsboro). Les codes non reconnus sont affichés tels que transmis par OVHcloud. Les préfixes des régions comprennent `ca-east` (Canada Est), `us-east` et `us-west` (États-Unis Est et Ouest), `eu-west`, `eu-central`, `eu-south`, `ap-southeast` et `ap-south`.
 
 Les paramètres sont détaillés dans [`.env.example`](.env.example). Les modèles sont découverts à partir du catalogue public, par filiale, au démarrage et à chaque actualisation du catalogue (six heures par défaut, réglable par CATALOG_REFRESH_SECONDS, minimum cinq minutes). Avec WATCHED_MODELS=all, les nouveaux modèles canoniques détectés sont intégrés automatiquement sans mettre à jour l'application. Les états sont récupérés via l'API agrégée de datacenters. Les modèles historiques peuvent être spécifiés via leur code exact. Les alias `vps-1`, `vps-2` correspondent au numéro de modèle indépendamment de la génération.
 
