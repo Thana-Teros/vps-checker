@@ -1,3 +1,4 @@
+Attempting to perform the InitializeDefaultDrives operation on the 'FileSystem' provider failed.
 # Versions
 
 ## 0.3.1 — validée et publiée le 27 décembre 2026
@@ -10,6 +11,7 @@
 - Digest multiarchitecture : `sha256:331e7b0df07f77bd6785b8b8f29cf3c0781193057fabdf19549d5c363bbe51de`.
 - Digest amd64 : `sha256:6c31abf01693a5255f8e441a644b0da33c63db81213f52636eb19638820815b6`.
 - Digest arm64 : `sha256:4ad59c60d0522c9f8c7e4e4fe3320709557e9e926edf89b4a71774f0606f4e66`.
+- Visibilité du package GHCR passée à publique le 27 décembre 2026 ; le dépôt source reste privé.
 - Vérifications réussies : neuf tests Rust, formatage, Clippy, audit des dépendances, compilation et contrôles Docker amd64 et arm64, copies des licences vérifiées, test prolongé, reprise réseau et arrêt propre.
 - [Validation CI](https://github.com/Thana-Teros/vps-checker/actions/runs/52049569363) · [Publication GHCR](https://github.com/Thana-Teros/vps-checker/actions/runs/52052345716).
 - Images 0.3.0 archivées depuis les artefacts CI exacts. SHA-256 des archives ZIP : amd64 `2ecdb5d7e8857024fc3c5567791f3083790511297d3f89c079882a642e401ae9`, arm64 `1df32b5748b698e2da803a3eb22b5a3450801fce0b7160603cbb379967e5a802`.
@@ -84,3 +86,4 @@ Première application Rust originale. Aucun livrable antérieur à archiver dans
 - CZ, FI, LT : absence de modèles renvoyés pour les dix codes 2025/2027 testés. EU : HTTP 500. Ces quatre filiales demeurent non validées. Les détails figurent dans [docs/audit.md](docs/audit.md) et [docs/ovhcloud-api-verification.json](docs/ovhcloud-api-verification.json).
 - Les trois modes ont été simulés. Aucun webhook ou bot réel n'a été utilisé. Les pages d'offres VPS officielles sont utilisées comme liens de référence, selon la filiale connue.
 - Aucune commande de VPS ni aucun déploiement sur une infrastructure utilisateur effectué.
+
