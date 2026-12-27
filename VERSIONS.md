@@ -1,12 +1,16 @@
 # Versions
 
-## 0.2.0 — validation en cours
+## 0.2.0 — validée et publiée le 27 décembre 2026
 
 Alertes Discord restructurées, nom commercial complet du modèle et langues française et anglaise via `NOTIFICATION_LANGUAGE`. Les commandes et alertes Telegram conservent leur langue existante.
 
-- Tag Git prévu : `v0.2.0`.
-- Image prévue : `ghcr.io/thana-teros/vps-checker:0.2.0`.
-- Digest et tests de publication : en attente de validation.
+- Tag Git : `v0.2.0`, commit `ee33c130362fa0f4392db8e5890321bf9adee7fd`.
+- Image : `ghcr.io/thana-teros/vps-checker:0.2.0`.
+- Digest multiarchitecture : `sha256:2c08e03ee9c2e0f397312a195394698038a170c2d6347a7b06fe4f1e0ab551da`.
+- Digest amd64 : `sha256:822cff7d99898e946b0c5884e038b70e44f8515722b1c3909c2d88f3e07e6abc`.
+- Digest arm64 : `sha256:8835c84f77f8e2be2bb5f9f53a189f13290b1638aed214b1da41f472d5f9bd65`.
+- Tests : huit tests Rust, Clippy, audit des dépendances, builds et tests Docker amd64 et arm64, simulation des trois modes de notification, test prolongé, interruption réseau et redémarrage réussis. Le test ciblé vérifie les embeds français et anglais et le nom complet du modèle. Aucun envoi réel Discord ou Telegram.
+- [Validation GitHub Actions](https://github.com/Thana-Teros/vps-checker/actions/runs/52038162738) · [Publication GHCR](https://github.com/Thana-Teros/vps-checker/actions/runs/52040023396).
 - Images 0.1.0 archivées localement depuis les artefacts CI exacts. SHA-256 des archives ZIP : amd64 `3b1630d7a04cdbaf903b1b12a01e624965df8eb16f2900724a0580decf8368ad`, arm64 `fb43fd71de5c9858220c0f759a07a285dacd66bd682e1e5f01fbd051d73e36fe`.
 
 ## 0.1.0 — validée et publiée le 26 décembre 2026
