@@ -1,62 +1,201 @@
-Attempting to perform the InitializeDefaultDrives operation on the 'FileSystem' provider failed.
 # VPS Checker
 
 **Français · [English](#english)**
 
-Application Rust autonome de surveillance des disponibilités OVHcloud, avec Discord et Telegram facultatifs. Elle n'utilise aucun identifiant OVHcloud et ne passe aucune commande.
+VPS Checker surveille les disponibilités des VPS OVHcloud et envoie les changements sur Discord, Telegram, ou les deux. L'application est écrite en Rust, se déploie avec Docker Compose et ne demande aucun identifiant OVHcloud.
 
-Ce projet original a été conçu après analyse fonctionnelle de [nashdv/vps-checker](https://github.com/nashdv/vps-checker) et [Kolbeo/ovh-vps-checker-bot](https://github.com/Kolbeo/ovh-vps-checker-bot). Les deux dépôts étant sans licence de redistribution identifiée, aucun code de leurs implémentations n'est incorporé. Leurs auteurs sont crédités pour leurs projets et idées fonctionnelles.
+> VPS Checker est un projet indépendant, sans affiliation avec OVHcloud.
 
-## Déploiement
+Ce projet original s'appuie sur une analyse fonctionnelle de [nashdv/vps-checker](https://github.com/nashdv/vps-checker) et [Kolbeo/ovh-vps-checker-bot](https://github.com/Kolbeo/ovh-vps-checker-bot). Aucun code de leurs implémentations n'est incorporé ; leurs auteurs sont crédités pour leurs projets et idées fonctionnelles.
 
-Version actuelle : **0.3.1**. Le package [GHCR](https://github.com/Thana-Teros/vps-checker/pkgs/container/vps-checker) est public et contient les images testées pour Linux amd64 et arm64. Aucune authentification GitHub n'est nécessaire pour les télécharger. Les digests et résultats sont consignés dans [VERSIONS.md](VERSIONS.md).
+## Sommaire
 
-1. Copier `.env.example` vers `.env` puis configurer Discord, Telegram, ou les deux.
-2. Démarrer avec Docker Compose.
+- [Fonctionnalités](#fonctionnalités)
+- [Démarrage rapide](#démarrage-rapide)
+- [Configuration](#configuration)
+- [Format des notifications](#format-des-notifications)
+- [Commandes Telegram](#commandes-telegram)
+- [Modèles et localisations](#modèles-et-localisations)
+- [Fonctionnement et données](#fonctionnement-et-données)
+- [Mise à jour et retour arrière](#mise-à-jour-et-retour-arrière)
+- [Migration](#migration)
+- [Licence et développement](#licence-et-développement)
+- [Architecture](#architecture)
+- [English](#english)
+
+## Fonctionnalités
+
+- Surveille les disponibilités OVHcloud et découvre le catalogue des modèles automatiquement.
+- Envoie les alertes à Discord, Telegram ou aux deux.
+- Permet de choisir une langue par canal : français ou anglais.
+- Filtre les alertes par modèle, système, datacenter, région et filiale.
+- Conserve l'état et les notifications en attente dans un volume Docker.
+- Ne passe aucune commande et n'utilise pas d'identifiants OVHcloud.
+
+## Démarrage rapide
+
+La version actuelle est **0.3.1**. L'image publique pour Linux amd64 et arm64 est publiée dans [GHCR](https://github.com/Thana-Teros/vps-checker/pkgs/container/vps-checker). Aucun `docker login` n'est nécessaire. Les digests et les vérifications de la version sont consignés dans [VERSIONS.md](VERSIONS.md).
+
+### 1. Préparer la configuration
 
 ```sh
 cp .env.example .env
+```
+
+Ouvrir ensuite `.env` et renseigner au moins un canal de notification. Ne jamais publier ce fichier : il contient les secrets des webhooks et du bot.
+
+### 2. Démarrer VPS Checker
+
+```sh
 docker compose pull
 docker compose up -d
 docker compose logs -f
 ```
 
-Le fichier Compose fixe le tag de version et monte le volume d'état sur `/data`. Conserver ce volume entre redémarrages. Les réglages des chats, instantanés des états et notifications en attente y sont persistés. Ne pas exécuter deux instances sur un même volume ou avec le même bot. Les secrets se trouvent uniquement dans les variables d'environnement de l'instance.
+Le service démarre en arrière-plan. `docker compose logs -f` affiche les journaux en direct ; quitter cet affichage avec `Ctrl+C` ne stoppe pas le conteneur.
 
-### Configuration
+## Configuration
 
-Renseigner `DISCORD_LANGUAGE=fr` et `TELEGRAM_LANGUAGE=en` dans `.env` pour choisir chaque langue indépendamment. Les valeurs acceptées sont `fr` et `en`. Une valeur vide reprend `NOTIFICATION_LANGUAGE`, qui vaut `en` par défaut. Les alertes affichent le modèle, son état, l'heure UTC et la localité, avec un lien vers le configurateur du modèle. Le système apparaît lorsque les états Linux et Windows diffèrent ou que l'état de l'autre système est inconnu. Les filiales et les variantes de stockage apparaissent lorsque leurs disponibilités diffèrent et restent distinguées dans les observations et les filtres. Les alertes enregistrées avant la mise à jour affichent ces précisions par précaution.
+Les réglages se trouvent dans `.env`. La liste complète avec les valeurs par défaut est dans [`.env.example`](.env.example).
 
-Les abréviations des localités observées sont BHS (Beauharnois), GRA (Gravelines), RBX (Roubaix), SBG (Strasbourg), LIM (Limburg), ERI (Erith), WAW (Varsovie), MIL (Milan), SGP (Singapour), SYD (Sydney), YNM (Mumbai), VIN (Vint Hill) et HIL (Hillsboro). Les codes non reconnus sont affichés tels que transmis par OVHcloud. Les préfixes des régions comprennent `ca-east` (Canada Est), `us-east` et `us-west` (États-Unis Est et Ouest), `eu-west`, `eu-central`, `eu-south`, `ap-southeast` et `ap-south`.
+### Canaux et langues
 
-Les paramètres sont détaillés dans [`.env.example`](.env.example). Les modèles sont découverts à partir du catalogue public, par filiale, au démarrage et à chaque actualisation du catalogue (six heures par défaut, réglable par CATALOG_REFRESH_SECONDS, minimum cinq minutes). Avec WATCHED_MODELS=all, les nouveaux modèles canoniques détectés sont intégrés automatiquement sans mettre à jour l'application. Les états sont récupérés via l'API agrégée de datacenters. Les modèles historiques peuvent être spécifiés via leur code exact. Les alias `vps-1`, `vps-2` correspondent au numéro de modèle indépendamment de la génération.
+| Variable | Rôle | Valeur |
+| --- | --- | --- |
+| `DISCORD_WEBHOOK` | URL du webhook Discord | Vide par défaut |
+| `TELEGRAM_BOT_TOKEN` | Jeton du bot Telegram | Vide par défaut |
+| `TELEGRAM_ALLOWED_CHAT_IDS` | Identifiants de chats ou groupes autorisés, séparés par des virgules | Vide |
+| `TELEGRAM_ALLOWED_USER_IDS` | Identifiants d'utilisateurs autorisés, séparés par des virgules | Vide |
+| `TELEGRAM_CHAT_ID` | Chat Telegram autorisé et surveillé automatiquement | Facultatif |
+| `NOTIFICATION_LANGUAGE` | Langue de repli | `en` |
+| `DISCORD_LANGUAGE` | Langue des messages Discord | Vide : reprend la langue de repli |
+| `TELEGRAM_LANGUAGE` | Langue des messages Telegram | Vide : reprend la langue de repli |
 
-`WATCHED_DATACENTERS` accepte les noms courts historiques ou les codes complets. `WATCHED_REGIONS` accepte les préfixes de codes géographiques, par exemple `eu-west`, `ca-east`, `ap` ou `us-east`. Sélectionner plusieurs valeurs avec des virgules ou utiliser `all`. L'absence de valeur signifie toutes.
+Valeurs de langue acceptées : `fr` et `en`. Chaque canal peut donc avoir sa propre langue. Par exemple :
 
-- Discord seul : renseigner `DISCORD_WEBHOOK` et laisser les variables Telegram vides.
-- Telegram seul : renseigner `TELEGRAM_BOT_TOKEN` et au moins un identifiant autorisé, laisser Discord vide.
-- Les deux : renseigner les paramètres des deux canaux.
-- Test sans émission : `DRY_RUN=true`.
+```dotenv
+NOTIFICATION_LANGUAGE=en
+DISCORD_LANGUAGE=fr
+TELEGRAM_LANGUAGE=en
+```
 
-Dans Telegram, `/start` liste les commandes. `/models`, `/systems`, `/datacenters`, `/regions` et `/subsidiaries` acceptent une liste ou `all`. `/settings` affiche les réglages, `/check` demande une actualisation et renvoie les dernières observations, `/watch` active les alertes du chat, `/stop` les désactive. Le moteur de stock est commun. Une demande de vérification respecte les limitations de fréquence et peut utiliser le dernier état valide si l'API est indisponible.
+Avec cette configuration, Discord reçoit les textes français et Telegram les textes anglais.
 
-Les réponses API vides, invalides, inconnues ou contradictoires ne provoquent aucune disparition artificielle. Les variantes de stockage sont conservées dans la clé de disponibilité. Les changements identiques détectés durant un même cycle dans plusieurs filiales sont réunis dans une seule alerte, qui énumère les filiales concernées. Les liens inclus dans les alertes ciblent la page officielle VPS correspondant à la filiale lorsqu'elle est connue. Les horodatages sont en UTC.
+### Modèles et zones surveillés
 
-La notification initiale est désactivée par défaut. Les notifications d'apparition et disparition sont paramétrables. Les files d'envoi Discord et Telegram sont indépendantes et persistantes. Si un envoi est confirmé par le service distant mais que le processus s'arrête avant la confirmation locale, un doublon exceptionnel est possible. Les API tierces n'offrent pas de transaction commune avec l'état local.
+| Variable | Ce qu'elle filtre | Exemple |
+| --- | --- | --- |
+| `WATCHED_MODELS` | Codes exacts ou alias de modèles | `vps-2027-model3,vps-2` |
+| `WATCHED_SYSTEMS` | Systèmes d'exploitation | `linux,windows` |
+| `WATCHED_DATACENTERS` | Codes ou anciens noms courts de datacenters | `BHS,SGP` |
+| `WATCHED_REGIONS` | Préfixes de régions | `ca-east,eu-west` |
+| `OVH_SUBSIDIARIES` | Filiales OVHcloud | `FR,CA,SG` |
 
-### Migration
+Pour chaque filtre, `all` ou une valeur vide signifie qu'aucune sélection supplémentaire n'est appliquée. Les valeurs multiples sont séparées par des virgules. Les alias comme `vps-2` sélectionnent le numéro de modèle pour toutes les générations ; un code exact permet de cibler une génération particulière.
 
-Les anciennes variables `DISCORD_WEBHOOK`, `WATCHED_DATACENTERS`, `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID`, `OVH_PLAN_CODE`, `OVH_OS`, `OVH_SUBSIDIARY` et `CHECK_INTERVAL_SECONDS` sont acceptées. Les nouvelles variables explicites prennent priorité. Le volume d'état est propre à l'application Rust, dont le premier cycle initialise les observations.
+### Fréquence et notifications
 
-### Mise à jour et retour à une version
+| Variable | Valeur par défaut | Description |
+| --- | --- | --- |
+| `CHECK_INTERVAL_SECONDS` | `120` | Délai entre deux contrôles ; minimum 30 secondes |
+| `CATALOG_REFRESH_SECONDS` | `21600` | Délai de redécouverte des modèles ; minimum 300 secondes |
+| `AUTO_START` | `true` | Active la surveillance automatique au lancement |
+| `NOTIFY_INITIAL` | `false` | Envoie ou non un état initial au démarrage |
+| `NOTIFY_APPEARANCE` | `true` | Alerte lorsqu'une offre devient disponible |
+| `NOTIFY_DISAPPEARANCE` | `true` | Alerte lorsqu'une offre devient indisponible |
+| `DRY_RUN` | `false` | Lance les contrôles sans envoyer de messages |
 
-Éditer le tag explicite de l'image dans le Compose et utiliser `docker compose pull && docker compose up -d`. Conserver une sauvegarde du volume avant changement de version. Pour revenir en arrière, remettre l'ancien tag ou le digest enregistré dans VERSIONS.md et restaurer le volume correspondant si le format d'état a changé. Le package GHCR est public ; son accès reste indépendant de la visibilité du dépôt GitHub.
+Au moins un canal doit être configuré, sauf avec `DRY_RUN=true`. Pour ne pas utiliser Telegram, laisser ses variables vides ; il en va de même pour Discord. Telegram exige au moins un identifiant autorisé.
 
-## Licence
+## Format des notifications
 
-Le code original de VPS Checker est distribué sous licence GNU GPL version 3 ou toute version ultérieure, identifiée par `GPL-3.0-or-later`. Le texte figure dans [LICENSE](LICENSE). Les dépendances conservent leurs licences et mentions respectives, répertoriées dans [l'inventaire des dépendances](docs/licences-dependances.md) et [les notices tierces](THIRD-PARTY-NOTICES.txt). Les fichiers de licence et de notices sont inclus dans l'image sous `/usr/share/doc/vps-checker/`.
+Les alertes indiquent directement le statut, le modèle, l'heure UTC et la localité. Le nom du modèle renvoie au configurateur OVHcloud.
 
-## Développement
+**Exemple français**
+
+> VPS OVHcloud — disponible<br>
+> VPS-2 2027 — disponible à 14:32:08<br>
+> Beauharnois [BHS] (ca-east)
+
+**English example**
+
+> OVHcloud VPS — available<br>
+> VPS-2 2027 — available at 14:32:08<br>
+> Beauharnois [BHS] (ca-east)
+
+Le système d'exploitation est ajouté lorsqu'il faut distinguer Linux et Windows ou lorsque l'état d'un système est inconnu. Les filiales et le stockage sont précisés quand ils changent le résultat de disponibilité.
+
+## Commandes Telegram
+
+Envoyer `/start` ou `/help` au bot pour afficher l'aide. Les commandes sont limitées aux utilisateurs et chats autorisés dans la configuration.
+
+| Commande | Action |
+| --- | --- |
+| `/settings` | Affiche les filtres et l'état de la surveillance |
+| `/models <codes\|all>` | Modifie les modèles surveillés |
+| `/systems <linux,windows\|all>` | Modifie les systèmes surveillés |
+| `/datacenters <codes\|all>` | Modifie les datacenters surveillés |
+| `/regions <préfixes\|all>` | Modifie les régions surveillées |
+| `/subsidiaries <codes\|all>` | Modifie les filiales surveillées |
+| `/check` | Demande un contrôle et renvoie les observations récentes |
+| `/watch` | Active la surveillance pour ce chat |
+| `/stop` | Arrête les alertes pour ce chat |
+| `/id` | Affiche l'identifiant du chat |
+
+Les changements effectués avec les commandes Telegram sont propres au chat et enregistrés dans le volume d'état.
+
+## Modèles et localisations
+
+Le catalogue public OVHcloud est relu au démarrage et à chaque actualisation. Le délai par défaut est de six heures (`CATALOG_REFRESH_SECONDS=21600`). Avec `WATCHED_MODELS=all`, les nouveaux modèles canoniques découverts sont pris en compte sans mise à jour de l'application. Les codes historiques précis restent utilisables dans `WATCHED_MODELS`.
+
+Les abréviations de localités connues sont :
+
+| Code | Localité | Code | Localité |
+| --- | --- | --- | --- |
+| BHS | Beauharnois | GRA | Gravelines |
+| RBX | Roubaix | SBG | Strasbourg |
+| LIM | Limburg | ERI | Erith |
+| WAW | Varsovie | MIL | Milan |
+| SGP | Singapour | SYD | Sydney |
+| YNM | Mumbai | VIN | Vint Hill |
+| HIL | Hillsboro | | |
+
+Le code de région apparaît entre parenthèses après la localité. Exemples de préfixes : `ca-east` (Canada Est), `us-east` et `us-west` (États-Unis), `eu-west`, `eu-central`, `eu-south`, `ap-southeast` et `ap-south`. Si OVHcloud renvoie une localité inconnue, son code est affiché tel quel.
+
+## Fonctionnement et données
+
+- VPS Checker interroge le catalogue public et l'API agrégée de disponibilité d'OVHcloud ; aucun compte OVHcloud n'est requis.
+- Les réponses vides, invalides ou contradictoires ne sont pas traitées comme une disparition de stock.
+- Les variantes Linux, Windows et stockage restent distinctes dans le suivi.
+- Les changements identiques observés dans plusieurs filiales au cours d'un cycle sont regroupés dans une alerte.
+- Les files d'envoi Discord et Telegram sont séparées et persistantes. Un doublon reste possible si le service distant accepte un message juste avant un arrêt du processus.
+
+Docker Compose conserve les observations, réglages Telegram et alertes en attente dans le volume `vps-checker-state`, monté sous `/data`. Garder ce volume lors des redémarrages. Ne pas partager le même volume ou le même bot entre plusieurs instances.
+
+Après une première installation ou une migration depuis une autre application, le premier cycle initialise les observations. Les alertes déjà en attente avant la mise à jour peuvent conserver leur ancien format.
+
+## Mise à jour et retour arrière
+
+Le fichier Compose utilise un tag de version explicite. Pour mettre à jour vers une version disponible, modifier le tag, puis exécuter :
+
+```sh
+docker compose pull
+docker compose up -d
+```
+
+Sauvegarder le volume avant une mise à jour. Pour revenir en arrière, remettre l'ancien tag ou le digest indiqué dans [VERSIONS.md](VERSIONS.md). Si le format de l'état a changé, restaurer aussi la sauvegarde du volume associée à cette version.
+
+## Migration
+
+Les anciennes variables `DISCORD_WEBHOOK`, `WATCHED_DATACENTERS`, `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID`, `OVH_PLAN_CODE`, `OVH_OS`, `OVH_SUBSIDIARY` et `CHECK_INTERVAL_SECONDS` restent acceptées. Les nouveaux réglages explicites prennent priorité lorsqu'ils sont définis.
+
+## Licence et développement
+
+Le code original est distribué sous licence [GNU GPL-3.0-or-later](LICENSE). Les dépendances conservent leurs licences d'origine ; leur inventaire se trouve dans [docs/licences-dependances.md](docs/licences-dependances.md), et leurs textes dans [THIRD-PARTY-NOTICES.txt](THIRD-PARTY-NOTICES.txt). Ces fichiers sont aussi présents dans l'image Docker sous `/usr/share/doc/vps-checker/`.
+
+Pour contribuer, consulter [CONTRIBUTING.md](CONTRIBUTING.md). Les vérifications OVHcloud sont décrites dans [docs/audit.md](docs/audit.md) et [docs/ovhcloud-api-verification.json](docs/ovhcloud-api-verification.json).
+
+Commandes utiles pour le développement :
 
 ```sh
 cargo fmt --check
@@ -65,94 +204,233 @@ cargo test --locked
 cargo build --release --locked
 ```
 
-L'audit OVHcloud est documenté dans [docs/audit.md](docs/audit.md), avec les [résultats de vérification des filiales](docs/ovhcloud-api-verification.json).
-
-## Architecture
-
-- `config` : configuration, validation et compatibilité des variables.
-- `ovh` : catalogue public et disponibilité agrégée par filiale.
-- `model` : observations, systèmes et filtres.
-- `state` : état local persistant et événements.
-- `notify` : envois indépendants, délais progressifs et persistance.
-- `telegram` : commandes autorisées et réglages par chat.
-- `main` : orchestration asynchrone, arrêt et contrôle de santé.
-
-## English
-
-VPS Checker is an independent Rust application that monitors OVHcloud VPS availability and can send alerts to Discord and Telegram. It does not use OVHcloud credentials or place orders.
-
-This original project was developed after a functional review of [nashdv/vps-checker](https://github.com/nashdv/vps-checker) and [Kolbeo/ovh-vps-checker-bot](https://github.com/Kolbeo/ovh-vps-checker-bot). No implementation code from those repositories is incorporated. Their authors are credited for their projects and functional ideas. VPS Checker is not affiliated with OVHcloud.
-
-### Deployment
-
-Current version: **0.3.1**. The [GHCR package](https://github.com/Thana-Teros/vps-checker/pkgs/container/vps-checker) is public and contains tested Linux amd64 and arm64 images. No GitHub authentication is needed to pull them. Image digests and validation results are recorded in [VERSIONS.md](VERSIONS.md).
-
-1. Copy `.env.example` to `.env` and configure Discord, Telegram, or both.
-2. Start the service with Docker Compose.
-
-```sh
-cp .env.example .env
-docker compose pull
-docker compose up -d
-docker compose logs -f
-```
-
-The Compose file pins an explicit image version and mounts persistent state at `/data`. Keep this volume across restarts. Chat settings, stock snapshots, and pending notifications are stored there. Do not run two instances against the same volume or bot. Keep credentials in the instance environment and never commit `.env`.
-
-### Configuration
-
-Set `DISCORD_LANGUAGE=fr` and `TELEGRAM_LANGUAGE=en` in `.env` to choose each channel's language independently. Accepted values are `fr` and `en`. An empty value falls back to `NOTIFICATION_LANGUAGE`, which defaults to `en`. Alerts show the model, availability, UTC time, and location, with a link to the model configurator. The operating system is included when Linux and Windows availability differ or the other system's state is unknown. Subsidiaries and storage variants are included when their availability differs; they remain distinct in observations and filters. Alerts queued before an upgrade retain their earlier details.
-
-Location abbreviations documented by the project include BHS (Beauharnois), GRA (Gravelines), RBX (Roubaix), SBG (Strasbourg), LIM (Limburg), ERI (Erith), WAW (Warsaw), MIL (Milan), SGP (Singapore), SYD (Sydney), YNM (Mumbai), VIN (Vint Hill), and HIL (Hillsboro). Unknown codes are displayed as provided by OVHcloud. Region prefixes include `ca-east`, `us-east`, `us-west`, `eu-west`, `eu-central`, `eu-south`, `ap-southeast`, and `ap-south`.
-
-See [`.env.example`](.env.example) for all settings. Models are discovered from the public catalog by subsidiary at startup and on each catalog refresh. The default refresh interval is six hours; `CATALOG_REFRESH_SECONDS` sets another interval with a five-minute minimum. With `WATCHED_MODELS=all`, newly discovered canonical models are monitored without an application update. Availability is read from OVHcloud's aggregated datacenter API. Historical models can be selected by exact code; aliases such as `vps-1` and `vps-2` select a model number across generations.
-
-`WATCHED_DATACENTERS` accepts historical short names or full codes. `WATCHED_REGIONS` accepts geographic code prefixes such as `eu-west`, `ca-east`, `ap`, or `us-east`. Use comma-separated values or `all`; an empty value means all.
-
-- Discord only: set `DISCORD_WEBHOOK` and leave Telegram variables empty.
-- Telegram only: set `TELEGRAM_BOT_TOKEN` and at least one authorized chat ID; leave Discord empty.
-- Both: set the configuration for each channel.
-- Test without sending: set `DRY_RUN=true`.
-
-In Telegram, `/start` lists available commands. `/models`, `/systems`, `/datacenters`, `/regions`, and `/subsidiaries` accept a list or `all`. `/settings` shows chat settings, `/check` requests a refresh and returns recent observations, `/watch` enables alerts for the chat, and `/stop` disables them. The stock engine is shared. Manual checks respect rate limits and may use the last valid state when the API is unavailable.
-
-Empty, invalid, unknown, or contradictory API responses do not create false removals. Storage variants are part of the availability key. Matching changes found across subsidiaries in one polling cycle are combined into one alert that lists the affected subsidiaries. Alert links target the official VPS page for the subsidiary when known. Timestamps are UTC.
-
-Initial notifications are disabled by default. Availability and unavailability alerts can be configured. Discord and Telegram have separate persistent send queues. A rare duplicate is possible if a remote service accepts a message but the process stops before recording that confirmation locally; the external APIs do not provide a transaction shared with local state.
-
-### Migration and upgrades
-
-Legacy variables `DISCORD_WEBHOOK`, `WATCHED_DATACENTERS`, `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID`, `OVH_PLAN_CODE`, `OVH_OS`, `OVH_SUBSIDIARY`, and `CHECK_INTERVAL_SECONDS` remain supported. Explicit newer variables take precedence. The Rust application uses its own state volume; its first polling cycle initializes observations.
-
-Change the explicit image tag in Compose, then run `docker compose pull` and `docker compose up -d`. Back up the state volume before upgrading. To roll back, restore the previous tag or digest recorded in VERSIONS.md, and restore the matching volume backup if the state format changed. The GHCR package is public; its visibility is independent from the GitHub repository.
-
-### License
-
-VPS Checker's original code is licensed under the GNU General Public License version 3 or any later version (`GPL-3.0-or-later`). The license text is in [LICENSE](LICENSE). Dependencies retain their own licenses and notices, listed in the [dependency license inventory](docs/licences-dependances.md) and [third-party notices](THIRD-PARTY-NOTICES.txt). These license and notice files are also included in the image at `/usr/share/doc/vps-checker/`.
-
-### Development
-
-```sh
-cargo fmt --check
-cargo clippy --locked --all-targets -- -D warnings
-cargo test --locked
-cargo build --release --locked
-```
-
-The OVHcloud API review is documented in [docs/audit.md](docs/audit.md), with [subsidiary verification results](docs/ovhcloud-api-verification.json).
+Pour un signalement de sécurité, utiliser le signalement privé GitHub lorsqu'il est disponible. Ne pas publier de jeton, webhook ou détail exploitable dans une issue publique.
 
 ### Architecture
 
-- `config`: configuration, validation, and environment variable compatibility.
+- `config` : validation de la configuration et compatibilité des variables.
+- `ovh` : catalogue public et disponibilité agrégée par filiale.
+- `model` : observations, systèmes et filtres.
+- `state` : état persistant et événements.
+- `notify` : envois, délais progressifs et files persistantes.
+- `telegram` : commandes autorisées et réglages par chat.
+- `main` : orchestration, arrêt et contrôle de santé.
+
+---
+
+## English
+
+VPS Checker monitors OVHcloud VPS availability and sends changes to Discord, Telegram, or both. It is written in Rust, runs with Docker Compose, and does not require OVHcloud credentials.
+
+> VPS Checker is an independent project and is not affiliated with OVHcloud.
+
+This original project was developed after a functional review of [nashdv/vps-checker](https://github.com/nashdv/vps-checker) and [Kolbeo/ovh-vps-checker-bot](https://github.com/Kolbeo/ovh-vps-checker-bot). No implementation code from those repositories is included; their authors are credited for their projects and functional ideas.
+
+## Contents
+
+- [Features](#features)
+- [Quick start](#quick-start)
+- [Configuration](#configuration-1)
+- [Notification format](#notification-format)
+- [Telegram commands](#telegram-commands)
+- [Models and locations](#models-and-locations)
+- [Operation and data](#operation-and-data)
+- [Upgrade and rollback](#upgrade-and-rollback)
+- [Migration](#migration-1)
+- [License and development](#license-and-development)
+- [Architecture](#architecture-1)
+
+## Features
+
+- Monitors OVHcloud availability and discovers the model catalog automatically.
+- Sends alerts to Discord, Telegram, or both.
+- Lets each channel use English or French independently.
+- Filters by model, operating system, datacenter, region, and OVHcloud subsidiary.
+- Stores state and pending notifications in a Docker volume.
+- Does not place orders or use OVHcloud credentials.
+
+## Quick start
+
+The current version is **0.3.1**. The public [GHCR image](https://github.com/Thana-Teros/vps-checker/pkgs/container/vps-checker) supports Linux amd64 and arm64. No `docker login` is needed. Image digests and release checks are listed in [VERSIONS.md](VERSIONS.md).
+
+### 1. Prepare the configuration
+
+```sh
+cp .env.example .env
+```
+
+Edit `.env` and configure at least one notification channel. Never publish this file; it contains webhook and bot secrets.
+
+### 2. Start VPS Checker
+
+```sh
+docker compose pull
+docker compose up -d
+docker compose logs -f
+```
+
+The service runs in the background. `docker compose logs -f` follows live logs; pressing `Ctrl+C` exits the log display without stopping the container.
+
+## Configuration
+
+Settings live in `.env`. The full list and defaults are in [`.env.example`](.env.example).
+
+### Channels and languages
+
+| Variable | Purpose | Value |
+| --- | --- | --- |
+| `DISCORD_WEBHOOK` | Discord webhook URL | Empty by default |
+| `TELEGRAM_BOT_TOKEN` | Telegram bot token | Empty by default |
+| `TELEGRAM_ALLOWED_CHAT_IDS` | Allowed chat or group IDs, comma-separated | Empty |
+| `TELEGRAM_ALLOWED_USER_IDS` | Allowed user IDs, comma-separated | Empty |
+| `TELEGRAM_CHAT_ID` | Allowed chat that is monitored automatically | Optional |
+| `NOTIFICATION_LANGUAGE` | Fallback language | `en` |
+| `DISCORD_LANGUAGE` | Discord message language | Empty: use fallback |
+| `TELEGRAM_LANGUAGE` | Telegram message language | Empty: use fallback |
+
+Supported language values are `fr` and `en`. Each channel can use a different language:
+
+```dotenv
+NOTIFICATION_LANGUAGE=en
+DISCORD_LANGUAGE=fr
+TELEGRAM_LANGUAGE=en
+```
+
+With this configuration, Discord messages are in French and Telegram messages are in English.
+
+### Watched models and locations
+
+| Variable | Filter | Example |
+| --- | --- | --- |
+| `WATCHED_MODELS` | Exact model codes or model aliases | `vps-2027-model3,vps-2` |
+| `WATCHED_SYSTEMS` | Operating systems | `linux,windows` |
+| `WATCHED_DATACENTERS` | Datacenter codes or legacy short names | `BHS,SGP` |
+| `WATCHED_REGIONS` | Region prefixes | `ca-east,eu-west` |
+| `OVH_SUBSIDIARIES` | OVHcloud subsidiaries | `FR,CA,SG` |
+
+For each filter, `all` or an empty value means no additional selection. Separate multiple values with commas. Aliases such as `vps-2` select a model number across generations; use an exact code to target one generation.
+
+### Polling and notifications
+
+| Variable | Default | Description |
+| --- | --- | --- |
+| `CHECK_INTERVAL_SECONDS` | `120` | Time between checks; minimum 30 seconds |
+| `CATALOG_REFRESH_SECONDS` | `21600` | Catalog rediscovery interval; minimum 300 seconds |
+| `AUTO_START` | `true` | Start automatic monitoring on launch |
+| `NOTIFY_INITIAL` | `false` | Send an initial state at startup |
+| `NOTIFY_APPEARANCE` | `true` | Alert when an offer becomes available |
+| `NOTIFY_DISAPPEARANCE` | `true` | Alert when an offer becomes unavailable |
+| `DRY_RUN` | `false` | Check availability without sending messages |
+
+At least one channel is required unless `DRY_RUN=true`. Leave the unused channel's variables empty. Telegram requires at least one allowed ID.
+
+## Notification format
+
+Alerts show the status, model, UTC time, and location. The model name links to the OVHcloud configurator.
+
+**French example**
+
+> VPS OVHcloud — disponible<br>
+> VPS-2 2027 — disponible à 14:32:08<br>
+> Beauharnois [BHS] (ca-east)
+
+**English example**
+
+> OVHcloud VPS — available<br>
+> VPS-2 2027 — available at 14:32:08<br>
+> Beauharnois [BHS] (ca-east)
+
+The operating system is included when Linux and Windows need to be distinguished or when one system's state is unknown. Subsidiary and storage details are included when they change availability.
+
+## Telegram commands
+
+Send `/start` or `/help` to the bot to see its help. Commands are limited to users and chats allowed in the configuration.
+
+| Command | Action |
+| --- | --- |
+| `/settings` | Show filters and monitoring status |
+| `/models <codes\|all>` | Change watched models |
+| `/systems <linux,windows\|all>` | Change watched systems |
+| `/datacenters <codes\|all>` | Change watched datacenters |
+| `/regions <prefixes\|all>` | Change watched regions |
+| `/subsidiaries <codes\|all>` | Change watched subsidiaries |
+| `/check` | Request a check and return recent observations |
+| `/watch` | Enable monitoring for this chat |
+| `/stop` | Stop alerts for this chat |
+| `/id` | Show the chat ID |
+
+Telegram command changes apply to that chat and are stored in the state volume.
+
+## Models and locations
+
+The public OVHcloud catalog is read at startup and on each refresh. The default interval is six hours (`CATALOG_REFRESH_SECONDS=21600`). With `WATCHED_MODELS=all`, newly discovered canonical models are monitored without an application update. Exact historical model codes can still be used in `WATCHED_MODELS`.
+
+Known location abbreviations:
+
+| Code | Location | Code | Location |
+| --- | --- | --- | --- |
+| BHS | Beauharnois | GRA | Gravelines |
+| RBX | Roubaix | SBG | Strasbourg |
+| LIM | Limburg | ERI | Erith |
+| WAW | Warsaw | MIL | Milan |
+| SGP | Singapore | SYD | Sydney |
+| YNM | Mumbai | VIN | Vint Hill |
+| HIL | Hillsboro | | |
+
+The region code follows the location in parentheses. Examples include `ca-east` (Eastern Canada), `us-east` and `us-west` (United States), `eu-west`, `eu-central`, `eu-south`, `ap-southeast`, and `ap-south`. Unknown locations are displayed with the code returned by OVHcloud.
+
+## Operation and data
+
+- VPS Checker reads the public catalog and OVHcloud's aggregated availability API; no OVHcloud account is required.
+- Empty, invalid, or contradictory API responses do not count as stock removals.
+- Linux, Windows, and storage variants remain distinct in monitoring.
+- Matching changes observed across subsidiaries in one polling cycle are grouped into one alert.
+- Discord and Telegram have separate persistent send queues. A duplicate is possible if a remote service accepts a message just before the process stops.
+
+Docker Compose stores observations, Telegram settings, and pending alerts in the `vps-checker-state` volume mounted at `/data`. Keep this volume across restarts. Do not share one volume or bot across multiple instances.
+
+After a first install or migration from another application, the first polling cycle initializes observations. Alerts already queued before an upgrade may retain their earlier format.
+
+## Upgrade and rollback
+
+Compose uses an explicit image version tag. To upgrade to an available version, change the tag and run:
+
+```sh
+docker compose pull
+docker compose up -d
+```
+
+Back up the volume before upgrading. To roll back, restore the previous tag or image digest listed in [VERSIONS.md](VERSIONS.md). If the state format changed, also restore the volume backup for that version.
+
+## Migration
+
+Legacy variables `DISCORD_WEBHOOK`, `WATCHED_DATACENTERS`, `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID`, `OVH_PLAN_CODE`, `OVH_OS`, `OVH_SUBSIDIARY`, and `CHECK_INTERVAL_SECONDS` remain supported. Explicit newer settings take precedence when set.
+
+## License and development
+
+The original code is distributed under the [GNU GPL-3.0-or-later](LICENSE). Dependencies keep their original licenses; see the [dependency license inventory](docs/licences-dependances.md) and [third-party notices](THIRD-PARTY-NOTICES.txt). These files are also included in the Docker image under `/usr/share/doc/vps-checker/`.
+
+See [CONTRIBUTING.md](CONTRIBUTING.md) before contributing. OVHcloud checks are documented in [docs/audit.md](docs/audit.md) and [docs/ovhcloud-api-verification.json](docs/ovhcloud-api-verification.json).
+
+Useful development commands:
+
+```sh
+cargo fmt --check
+cargo clippy --locked --all-targets -- -D warnings
+cargo test --locked
+cargo build --release --locked
+```
+
+For security reports, use GitHub private vulnerability reporting when available. Do not post tokens, webhook URLs, or exploitable details in public issues.
+
+### Architecture
+
+- `config`: configuration validation and variable compatibility.
 - `ovh`: public catalog and aggregated availability by subsidiary.
-- `model`: observations, operating systems, and filters.
+- `model`: observations, systems, and filters.
 - `state`: persisted state and events.
-- `notify`: independent sending, backoff, and persistence.
+- `notify`: delivery, backoff, and persistent queues.
 - `telegram`: authorized commands and per-chat settings.
-- `main`: async orchestration, shutdown, and health checks.
-
-### Contributing and security
-
-See [CONTRIBUTING.md](CONTRIBUTING.md) before submitting changes. For security reports, use GitHub's private vulnerability reporting feature when enabled. Do not post credentials, webhook URLs, or exploitable details in a public issue.
+- `main`: orchestration, shutdown, and health checks.
 
 
