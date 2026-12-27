@@ -1,11 +1,17 @@
 # Versions
 
-## 0.3.1 — validation en cours
+## 0.3.1 — validée et publiée le 27 décembre 2026
 
 - Licence du code original : GNU GPL version 3 ou ultérieure (`GPL-3.0-or-later`). Les licences des dépendances sont conservées et documentées individuellement dans `docs/licences-dependances.md` et `THIRD-PARTY-NOTICES.txt`.
 - L'image comprend les licences du projet et les notices tierces. L'image distroless de base est épinglée à son digest et ses paquets sont recensés.
 - Deux messages Discord réels de test ont été envoyés et observés, en français et en anglais. Les messages Telegram sont vérifiés par tests locaux sans envoi réel.
-- Tag Git prévu : `v0.3.1`, image prévue : `ghcr.io/thana-teros/vps-checker:0.3.1`. Digest en attente.
+- Tag Git : `v0.3.1`, commit `1edada59b264739d0c556daa7c43d9ede06f1e38`.
+- Image : `ghcr.io/thana-teros/vps-checker:0.3.1`.
+- Digest multiarchitecture : `sha256:331e7b0df07f77bd6785b8b8f29cf3c0781193057fabdf19549d5c363bbe51de`.
+- Digest amd64 : `sha256:6c31abf01693a5255f8e441a644b0da33c63db81213f52636eb19638820815b6`.
+- Digest arm64 : `sha256:4ad59c60d0522c9f8c7e4e4fe3320709557e9e926edf89b4a71774f0606f4e66`.
+- Vérifications réussies : neuf tests Rust, formatage, Clippy, audit des dépendances, compilation et contrôles Docker amd64 et arm64, copies des licences vérifiées, test prolongé, reprise réseau et arrêt propre.
+- [Validation CI](https://github.com/Thana-Teros/vps-checker/actions/runs/52049569363) · [Publication GHCR](https://github.com/Thana-Teros/vps-checker/actions/runs/52052345716).
 - Images 0.3.0 archivées depuis les artefacts CI exacts. SHA-256 des archives ZIP : amd64 `2ecdb5d7e8857024fc3c5567791f3083790511297d3f89c079882a642e401ae9`, arm64 `1df32b5748b698e2da803a3eb22b5a3450801fce0b7160603cbb379967e5a802`.
 
 ## 0.3.0 — validée et publiée le 27 décembre 2026
