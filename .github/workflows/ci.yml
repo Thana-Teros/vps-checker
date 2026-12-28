@@ -267,20 +267,15 @@ jobs:
           jq -e '.manifests | length == 2' public-manifest.json
           docker pull --platform linux/amd64 "ghcr.io/thana-teros/vps-checker:$VERSION"
       - name: Create and verify the stable Git tag
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           tag="v$VERSION"
-          existing=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$tag" --jq '.object.sha' 2>/dev/null || true)
+          existing=$(git ls-remote --tags origin "refs/tags/$tag" | awk 'NR == 1 {print $1}')
           if test -n "$existing"; then
-            type=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$tag" --jq '.object.type')
-            if test "$type" = "tag"; then
-              existing=$(gh api "repos/$GITHUB_REPOSITORY/git/tags/$existing" --jq '.object.sha')
-            fi
-            test "$existing" = "$GITHUB_SHA"
+            git fetch --no-tags origin "refs/tags/$tag:refs/tags/$tag"
+            test "$(git rev-list -n 1 "$tag")" = "$GITHUB_SHA"
           else
-            object=$(gh api --method POST "repos/$GITHUB_REPOSITORY/git/tags" -f tag="$tag" -f message="VPS Checker $VERSION stable release" -f object="$GITHUB_SHA" -f type=commit --jq '.sha')
-            gh api --method POST "repos/$GITHUB_REPOSITORY/git/refs" -f ref="refs/tags/$tag" -f sha="$object"
+            git tag -a "$tag" "$GITHUB_SHA" -m "VPS Checker $VERSION stable release"
+            git push origin "refs/tags/$tag"
           fi
       - name: Publish GitHub release
         env:
@@ -292,3 +287,4 @@ jobs:
           else
             gh release create "v$VERSION" digest.txt --repo "$GITHUB_REPOSITORY" --verify-tag --latest --title "VPS Checker $VERSION" --notes-file "docs/releases/$VERSION.md"
           fi
+
