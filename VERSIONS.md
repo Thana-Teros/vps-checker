@@ -1,5 +1,13 @@
 # Versions
 
+## 0.5.0 — préparation de la version stable
+
+- Branche Eco/Bare Metal validée sur VM par l'utilisateur.
+- So you Start, Rise, Advance, Game, Scale, High Grade, Infrastructure et autres offres dédiées activables indépendamment.
+- Trois volumes de données et un bind mount commun ; modèles découverts dynamiquement et langues indépendantes par canal.
+- Image de test publique `eco-baremetal-test-65661e9`, digest `sha256:5d2f60c9bc35c2113de47eddd134de38afc15b6ddb8a1c38cec56b89041920ec`. [CI de test](https://github.com/Thana-Teros/vps-checker/actions/runs/52305200338) et [publication de test](https://github.com/Thana-Teros/vps-checker/actions/runs/52308730458).
+- Image 0.4.0 exacte archivée au format OCI, avec vérification SHA-256 de l'index, des deux manifestes, des configurations et de toutes les couches à partir du registre public. Archive locale `vps-checker-0.4.0-oci-verified.zip`, SHA-256 : `bb3abf1326f0353b3ce40e76ea48297509069fada9a245a8799effca8d05f64c`. Le tag 0.4.0 reste disponible.
+
 ## 0.4.0 — version stable validée et publiée le 28 décembre 2026
 
 - Commit du code stable validé : `7ee7a5598c645926dc11abca43424f91ea2238ea` ; tag annoté `v0.4.0`.

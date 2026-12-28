@@ -1,6 +1,6 @@
 services:
   vps-checker:
-    build: .
+    image: ghcr.io/thana-teros/vps-checker:0.5.0
     restart: unless-stopped
     env_file:
       - path: .env

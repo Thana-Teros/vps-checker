@@ -1,5 +1,7 @@
 # VPS et Kimsufi : configuration et stockage de 0.4.0
 
+> Guide historique de la 0.4.0. Depuis la 0.5.0, le Compose principal monte également `vps-checker-dedicated-data:/data-dedicated` pour les autres gammes. Voir le [README actuel](../README.md).
+
 ## Installation neuve
 
 Créer un dossier de configuration neuf et compléter les paramètres avant le premier démarrage :

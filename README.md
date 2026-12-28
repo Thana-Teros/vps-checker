@@ -2,7 +2,7 @@
 
 **Français · [English](#english)**
 
-VPS Checker surveille les disponibilités des VPS OVHcloud et des serveurs dédiés Kimsufi, et envoie les changements sur Discord, Telegram, ou les deux. L'application est écrite en Rust, se déploie avec Docker Compose et ne demande aucun identifiant OVHcloud.
+VPS Checker surveille les disponibilités des VPS OVHcloud et des serveurs dédiés des gammes Eco et Bare Metal, et envoie les changements sur Discord, Telegram, ou les deux. L'application est écrite en Rust, se déploie avec Docker Compose et ne demande aucun identifiant OVHcloud.
 
 > VPS Checker est un projet indépendant, sans affiliation avec OVHcloud.
 
@@ -12,7 +12,7 @@ Ce projet original s'appuie sur une analyse fonctionnelle de [nashdv/vps-checker
 
 - [Fonctionnalités](#fonctionnalités)
 - [Démarrage rapide](#démarrage-rapide)
-- [Catalogues Eco et Bare Metal](#catalogues-eco-et-bare-metal-branche-dessai)
+- [Catalogues Eco et Bare Metal](#catalogues-eco-et-bare-metal)
 - [Catalogue Kimsufi](#catalogue-kimsufi)
 - [Configuration](#configuration)
 - [Format des notifications](#format-des-notifications)
@@ -36,7 +36,7 @@ Ce projet original s'appuie sur une analyse fonctionnelle de [nashdv/vps-checker
 
 ## Démarrage rapide
 
-La version actuelle est **0.4.0**. L'image publique pour Linux amd64 et arm64 est publiée dans [GHCR](https://github.com/Thana-Teros/vps-checker/pkgs/container/vps-checker). Aucun `docker login` n'est nécessaire. Les digests et les vérifications de la version sont consignés dans [VERSIONS.md](VERSIONS.md).
+La version actuelle est **0.5.0**. L'image publique pour Linux amd64 et arm64 est publiée dans [GHCR](https://github.com/Thana-Teros/vps-checker/pkgs/container/vps-checker). Aucun `docker login` n'est nécessaire. Les digests et les vérifications de la version sont consignés dans [VERSIONS.md](VERSIONS.md).
 
 ### 1. Préparer la configuration
 
@@ -50,9 +50,9 @@ Ouvrir ensuite `config/.env` et renseigner au moins un canal de notification. Ce
 ### 2. Préparer les droits et démarrer VPS Checker
 
 ```sh
-sudo chown -R 65532:65532 config
-sudo chmod 700 config
-sudo chmod 600 config/.env
+sudo chown 65532:"$(id -g)" config config/.env
+sudo chmod 2770 config
+sudo chmod 660 config/.env
 docker compose pull
 docker compose up -d
 docker compose logs -f
@@ -60,7 +60,7 @@ docker compose logs -f
 
 Le conteneur utilise l’UID/GID 65532 et doit pouvoir écrire dans `config`. Les modifications ultérieures de `config/.env` peuvent se faire avec `sudo`. Le service démarre en arrière-plan. `docker compose logs -f` affiche les journaux en direct ; quitter cet affichage avec `Ctrl+C` ne stoppe pas le conteneur.
 
-## Catalogues Eco et Bare Metal (branche d'essai)
+## Catalogues Eco et Bare Metal
 
 Les nouvelles gammes sont désactivées par défaut. Dans `config/.env`, passer les réglages voulus à `true` indépendamment des VPS et de Kimsufi :
 
@@ -81,13 +81,13 @@ Le catalogue est actualisé automatiquement. Les variantes matérielles sont sui
 
 Les anciennes offres Infrastructure possèdent leur propre réglage. Les autres références commerciales, notamment certaines anciennes promotions américaines (BF21, BFSTOR21, BFGAME, BV), peuvent être surveillées avec `ENABLE_OTHER_DEDICATED=true`.
 
-Le troisième volume `vps-checker-dedicated-data` est monté sous `/data-dedicated` et conserve ses données lorsque des gammes sont désactivées. Les langues Discord et Telegram restent indépendantes. Pour un essai local, lancer `docker compose up -d --build` avec la configuration de cette branche.
+Le troisième volume `vps-checker-dedicated-data` est monté sous `/data-dedicated` et conserve ses données lorsque des gammes sont désactivées. Les langues Discord et Telegram restent indépendantes. Ces gammes sont incluses dans la version stable 0.5.0.
 
 ## Catalogue Kimsufi
 
-Activer `ENABLE_KIMSUFI=true` dans `config/.env` pour ajouter les serveurs dédiés Kimsufi aux VPS. Le catalogue est découvert automatiquement et actualisé avec `CATALOG_REFRESH_SECONDS`. Kimsufi est disponible dans la version stable **0.4.0**. Il est désactivé par défaut pour conserver le comportement des installations VPS existantes. Les réglages `ENABLE_VPS` et `ENABLE_KIMSUFI` sont indépendants. Le fichier facultatif `docker-compose.kimsufi.yml` active Kimsufi avec les mêmes stockages que le Compose principal. Voir [le guide Kimsufi et de migration](docs/kimsufi-test.md).
+Activer `ENABLE_KIMSUFI=true` dans `config/.env` pour ajouter les serveurs dédiés Kimsufi aux VPS. Le catalogue est découvert automatiquement et actualisé avec `CATALOG_REFRESH_SECONDS`. Kimsufi est disponible depuis la version 0.4.0. Il est désactivé par défaut pour conserver le comportement des installations VPS existantes. Les réglages `ENABLE_VPS` et `ENABLE_KIMSUFI` sont indépendants. Le fichier facultatif `docker-compose.kimsufi.yml` active Kimsufi avec les mêmes stockages que le Compose principal. Voir [le guide Kimsufi et de migration](docs/kimsufi-test.md).
 
-`WATCHED_MODELS=all` surveille toutes les gammes activées. Pour sélectionner des offres, utiliser les codes Kimsufi préfixés par `kimsufi:` (par exemple `kimsufi:24sk10`) et conserver les codes VPS voulus dans la même liste. La commande Telegram `/models` accepte aussi ces codes. Les filtres de localité, région et filiale sont communs. Le filtre de système concerne uniquement les VPS : les stocks de serveurs dédiés ne donnent pas de disponibilité Linux/Windows.
+`WATCHED_MODELS=all` surveille toutes les gammes activées. Pour sélectionner des offres, utiliser les codes Kimsufi préfixés par `kimsufi:` (par exemple `kimsufi:24sk10`) et conserver les codes VPS voulus dans la même liste. La commande Telegram `/models` accepte aussi ces codes. Les filtres de localité, région et filiale sont communs à toutes les gammes. Le filtre de système concerne uniquement les VPS : les stocks de serveurs dédiés ne donnent pas de disponibilité Linux/Windows.
 
 Les variantes matérielles sont suivies séparément et leur identifiant est ajouté aux alertes pour distinguer les offres. Les délais `1H-high`, `1H-low` et les délais numériques en heures indiquent une disponibilité ; les valeurs inconnues et `comingSoon` ne produisent pas de disparition artificielle. Discord et Telegram reprennent leur langue configurée indépendamment.
 
@@ -132,6 +132,8 @@ Avec cette configuration, Discord reçoit les textes français et Telegram les t
 | `WATCHED_REGIONS` | Préfixes de régions | `ca-east,eu-west` |
 | `OVH_SUBSIDIARIES` | Filiales OVHcloud | `FR,CA,SG` |
 
+Les autres interrupteurs indépendants et préfixes de modèles figurent dans la section [Catalogues Eco et Bare Metal](#catalogues-eco-et-bare-metal). Par exemple, `WATCHED_MODELS=rise:24rise01-v2,scale:26scaleamd01-v4` sélectionne deux références exactes.
+
 Pour chaque filtre, `all` ou une valeur vide signifie qu'aucune sélection supplémentaire n'est appliquée. Les valeurs multiples sont séparées par des virgules. Les alias comme `vps-2` sélectionnent le numéro de modèle pour toutes les générations ; un code exact permet de cibler une génération particulière.
 
 ### Fréquence et notifications
@@ -150,7 +152,7 @@ Au moins un canal doit être configuré, sauf avec `DRY_RUN=true`. Pour ne pas u
 
 ## Format des notifications
 
-Les alertes indiquent directement le statut, le modèle, l'heure UTC et la localité. Le lien du modèle VPS renvoie au configurateur OVHcloud ; celui de Kimsufi ouvre le catalogue officiel avec le code du modèle dans l’URL.
+Les alertes indiquent directement le statut, le modèle, l'heure UTC et la localité. Le lien du modèle VPS renvoie au configurateur OVHcloud. Les liens des serveurs dédiés ouvrent leur catalogue officiel avec le code du modèle dans leur URL.
 
 **Exemple français**
 
@@ -217,7 +219,7 @@ Après une première installation ou une migration depuis une autre application,
 
 ## Mise à jour et retour arrière
 
-Le fichier Compose utilise un tag de version explicite. Pour mettre à jour vers une version disponible, modifier le tag, puis exécuter :
+Pour passer de 0.4.0 à 0.5.0, conserver les volumes et le dossier `config` existants. Reprendre le nouveau Compose (tag 0.5.0 et volume `vps-checker-dedicated-data:/data-dedicated`), ajouter les variables des gammes souhaitées dans le fichier `config/.env` sans écraser les secrets ou les filtres, puis exécuter :
 
 ```sh
 docker compose pull
@@ -261,7 +263,7 @@ Pour un signalement de sécurité, utiliser le signalement privé GitHub lorsqu'
 
 ## English
 
-VPS Checker monitors OVHcloud VPS and dedicated Kimsufi server availability, and sends changes to Discord, Telegram, or both. It is written in Rust, runs with Docker Compose, and does not require OVHcloud credentials.
+VPS Checker monitors OVHcloud VPS and Eco and Bare Metal dedicated server availability, and sends changes to Discord, Telegram, or both. It is written in Rust, runs with Docker Compose, and does not require OVHcloud credentials.
 
 > VPS Checker is an independent project and is not affiliated with OVHcloud.
 
@@ -271,7 +273,7 @@ This original project was developed after a functional review of [nashdv/vps-che
 
 - [Features](#features)
 - [Quick start](#quick-start)
-- [Eco and Bare Metal catalogs](#eco-and-bare-metal-catalogs-test-branch)
+- [Eco and Bare Metal catalogs](#eco-and-bare-metal-catalogs)
 - [Kimsufi catalog](#kimsufi-catalog)
 - [Configuration](#configuration-1)
 - [Notification format](#notification-format)
@@ -294,7 +296,7 @@ This original project was developed after a functional review of [nashdv/vps-che
 
 ## Quick start
 
-The current version is **0.4.0**. The public [GHCR image](https://github.com/Thana-Teros/vps-checker/pkgs/container/vps-checker) supports Linux amd64 and arm64. No `docker login` is needed. Image digests and release checks are listed in [VERSIONS.md](VERSIONS.md).
+The current version is **0.5.0**. The public [GHCR image](https://github.com/Thana-Teros/vps-checker/pkgs/container/vps-checker) supports Linux amd64 and arm64. No `docker login` is needed. Image digests and release checks are listed in [VERSIONS.md](VERSIONS.md).
 
 ### 1. Prepare the configuration
 
@@ -308,9 +310,9 @@ Edit `config/.env` and configure at least one notification channel. This file co
 ### 2. Start VPS Checker
 
 ```sh
-sudo chown -R 65532:65532 config
-sudo chmod 700 config
-sudo chmod 600 config/.env
+sudo chown 65532:"$(id -g)" config config/.env
+sudo chmod 2770 config
+sudo chmod 660 config/.env
 docker compose pull
 docker compose up -d
 docker compose logs -f
@@ -318,7 +320,7 @@ docker compose logs -f
 
 The container runs as UID/GID 65532 and needs write access to the config directory. The service runs in the background. `docker compose logs -f` follows live logs; pressing `Ctrl+C` exits the log display without stopping the container.
 
-## Eco and Bare Metal catalogs (test branch)
+## Eco and Bare Metal catalogs
 
 New ranges are disabled by default. Enable each range independently in `config/.env`:
 
@@ -339,13 +341,13 @@ Catalogs refresh automatically. Hardware variants are tracked separately.
 
 Legacy Infrastructure offers have their own setting. Other commercial references, including certain older US promotions (BF21, BFSTOR21, BFGAME, BV), can be monitored with `ENABLE_OTHER_DEDICATED=true`.
 
-The third volume `vps-checker-dedicated-data` is mounted at `/data-dedicated` and retains state when ranges are disabled. Discord and Telegram languages remain independent. For a local test, run `docker compose up -d --build` with this branch's configuration.
+The third volume `vps-checker-dedicated-data` is mounted at `/data-dedicated` and retains state when ranges are disabled. Discord and Telegram languages remain independent. These ranges are included in stable version 0.5.0.
 
 ## Kimsufi catalog
 
-Set `ENABLE_KIMSUFI=true` in `config/.env` to add dedicated Kimsufi servers alongside VPS monitoring. Models are discovered automatically and refreshed with `CATALOG_REFRESH_SECONDS`. Kimsufi is included in stable version **0.4.0** and stays disabled by default to preserve existing VPS-only installations. The `ENABLE_VPS` and `ENABLE_KIMSUFI` switches are independent. The optional `docker-compose.kimsufi.yml` override enables Kimsufi with the same storage layout as the main Compose file. See [the Kimsufi and migration guide](docs/kimsufi-test.md).
+Set `ENABLE_KIMSUFI=true` in `config/.env` to add dedicated Kimsufi servers alongside VPS monitoring. Models are discovered automatically and refreshed with `CATALOG_REFRESH_SECONDS`. Kimsufi has been included since version 0.4.0 and stays disabled by default to preserve existing VPS-only installations. The `ENABLE_VPS` and `ENABLE_KIMSUFI` switches are independent. The optional `docker-compose.kimsufi.yml` override enables Kimsufi with the same storage layout as the main Compose file. See [the Kimsufi and migration guide](docs/kimsufi-test.md).
 
-`WATCHED_MODELS=all` monitors all enabled ranges. To select specific offers, prefix exact Kimsufi codes with `kimsufi:` (for example `kimsufi:24sk10`) and include the VPS codes you want in the same list. Telegram `/models` accepts the same codes. Location, region and subsidiary filters apply to both catalogs. System filters apply only to VPS; dedicated server stock does not report Linux/Windows availability.
+`WATCHED_MODELS=all` monitors all enabled ranges. To select specific offers, prefix exact Kimsufi codes with `kimsufi:` (for example `kimsufi:24sk10`) and include the VPS codes you want in the same list. Telegram `/models` accepts the same codes. Location, region and subsidiary filters apply to all enabled ranges. System filters apply only to VPS; dedicated server stock does not report Linux/Windows availability.
 
 Hardware variants remain distinct and their identifier appears in alerts. `1H-high`, `1H-low` and numeric hourly delivery values indicate availability. Unknown values and `comingSoon` do not create false stock removals. Discord and Telegram keep their independently configured languages.
 
@@ -390,6 +392,8 @@ With this configuration, Discord messages are in French and Telegram messages ar
 | `WATCHED_REGIONS` | Region prefixes | `ca-east,eu-west` |
 | `OVH_SUBSIDIARIES` | OVHcloud subsidiaries | `FR,CA,SG` |
 
+The remaining independent range switches and model prefixes are listed in [Eco and Bare Metal catalogs](#eco-and-bare-metal-catalogs). For example, `WATCHED_MODELS=rise:24rise01-v2,scale:26scaleamd01-v4` selects two exact references.
+
 For each filter, `all` or an empty value means no additional selection. Separate multiple values with commas. Aliases such as `vps-2` select a model number across generations; use an exact code to target one generation.
 
 ### Polling and notifications
@@ -408,7 +412,7 @@ At least one channel is required unless `DRY_RUN=true`. Leave the unused channel
 
 ## Notification format
 
-Alerts show the status, model, UTC time, and location. VPS model links open the OVHcloud configurator; Kimsufi links open the official catalog with the model code in the URL.
+Alerts show the status, model, UTC time, and location. VPS model links open the OVHcloud configurator. Dedicated server links open their official catalog with the model code in the URL.
 
 **French example**
 
@@ -475,7 +479,7 @@ After a first install or migration from another application, the first polling c
 
 ## Upgrade and rollback
 
-Compose uses an explicit image version tag. To upgrade to an available version, change the tag and run:
+To upgrade from 0.4.0 to 0.5.0, keep the existing volumes and `config` directory. Use the updated Compose file (tag 0.5.0 and `vps-checker-dedicated-data:/data-dedicated` volume), add the desired range switches to `config/.env` without overwriting secrets or filters, then run:
 
 ```sh
 docker compose pull
