@@ -1,7 +1,7 @@
 # Use with: docker compose -f docker-compose.yml -f docker-compose.kimsufi.yml up -d
 services:
   vps-checker:
-    image: ghcr.io/thana-teros/vps-checker:0.4.0-kimsufi.1
+    image: ghcr.io/thana-teros/vps-checker:0.4.0
     environment:
       ENABLE_KIMSUFI: "true"
     volumes:

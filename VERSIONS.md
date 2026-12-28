@@ -1,5 +1,15 @@
 # Versions
 
+## 0.4.0 — préparation de la version stable
+
+- Surveillance Kimsufi intégrée à main et validée sur VM de test ; catalogue dynamique, variantes matérielles distinctes et notifications Discord/Telegram en français et anglais.
+- Kimsufi reste facultatif : ENABLE_KIMSUFI=false par défaut ; WATCHED_MODELS=all inclut les offres Kimsufi quand le catalogue est activé.
+- Docker Compose principal épinglé sur 0.4.0. Le Compose Kimsufi utilise aussi 0.4.0 et conserve un volume séparé.
+- README unique français puis anglais, exemple d’environnement et guide de migration mis à jour.
+- Les dépendances et leurs licences restent inchangées ; licence du code original GPL-3.0-or-later.
+- Images exactes de la version stable précédente 0.3.1 archivées depuis ses artefacts CI, sans reconstruction. SHA-256 des ZIP : amd64 c16c55fcac85ee3c9b826190f014423b7a9c5a2be62adeaaba43e71941161883 ; arm64 bae00702fe993c98eacb3fada738b69d5cda7d9921b140ef2bfe0e319597ff8d.
+- Les tags 0.3.1 et 0.4.0-kimsufi.1 sont conservés. Les résultats définitifs et digests 0.4.0 seront ajoutés après validation et publication.
+
 ## 0.4.0-kimsufi.1 — préversion Kimsufi validée et publiée le 28 décembre 2026
 
 - Branche isolée : feature/kimsufi-catalog ; aucun changement sur main ou sur le tag d'image 0.3.1.

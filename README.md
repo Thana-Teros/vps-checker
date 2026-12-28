@@ -2,7 +2,7 @@
 
 **Français · [English](#english)**
 
-VPS Checker surveille les disponibilités des VPS OVHcloud et envoie les changements sur Discord, Telegram, ou les deux. L'application est écrite en Rust, se déploie avec Docker Compose et ne demande aucun identifiant OVHcloud.
+VPS Checker surveille les disponibilités des VPS OVHcloud et des serveurs dédiés Kimsufi, et envoie les changements sur Discord, Telegram, ou les deux. L'application est écrite en Rust, se déploie avec Docker Compose et ne demande aucun identifiant OVHcloud.
 
 > VPS Checker est un projet indépendant, sans affiliation avec OVHcloud.
 
@@ -12,6 +12,7 @@ Ce projet original s'appuie sur une analyse fonctionnelle de [nashdv/vps-checker
 
 - [Fonctionnalités](#fonctionnalités)
 - [Démarrage rapide](#démarrage-rapide)
+- [Catalogue Kimsufi](#catalogue-kimsufi)
 - [Configuration](#configuration)
 - [Format des notifications](#format-des-notifications)
 - [Commandes Telegram](#commandes-telegram)
@@ -34,7 +35,7 @@ Ce projet original s'appuie sur une analyse fonctionnelle de [nashdv/vps-checker
 
 ## Démarrage rapide
 
-La version actuelle est **0.3.1**. L'image publique pour Linux amd64 et arm64 est publiée dans [GHCR](https://github.com/Thana-Teros/vps-checker/pkgs/container/vps-checker). Aucun `docker login` n'est nécessaire. Les digests et les vérifications de la version sont consignés dans [VERSIONS.md](VERSIONS.md).
+La version actuelle est **0.4.0**. L'image publique pour Linux amd64 et arm64 est publiée dans [GHCR](https://github.com/Thana-Teros/vps-checker/pkgs/container/vps-checker). Aucun `docker login` n'est nécessaire. Les digests et les vérifications de la version sont consignés dans [VERSIONS.md](VERSIONS.md).
 
 ### 1. Préparer la configuration
 
@@ -54,9 +55,9 @@ docker compose logs -f
 
 Le service démarre en arrière-plan. `docker compose logs -f` affiche les journaux en direct ; quitter cet affichage avec `Ctrl+C` ne stoppe pas le conteneur.
 
-## Catalogue Kimsufi (branche de développement)
+## Catalogue Kimsufi
 
-Activer `ENABLE_KIMSUFI=true` dans `.env` pour ajouter les serveurs dédiés Kimsufi aux VPS. Le catalogue est découvert automatiquement et actualisé avec `CATALOG_REFRESH_SECONDS`. La préversion de test est `0.4.0-kimsufi.1`. Le fichier `docker-compose.kimsufi.yml` sélectionne cette image, active Kimsufi et utilise un volume dédié. Voir [le guide de test](docs/kimsufi-test.md).
+Activer `ENABLE_KIMSUFI=true` dans `.env` pour ajouter les serveurs dédiés Kimsufi aux VPS. Le catalogue est découvert automatiquement et actualisé avec `CATALOG_REFRESH_SECONDS`. Kimsufi est disponible dans la version stable **0.4.0**. Il est désactivé par défaut pour conserver le comportement des installations VPS existantes. Le fichier facultatif `docker-compose.kimsufi.yml` active Kimsufi et utilise un volume dédié. Voir [le guide Kimsufi et de migration](docs/kimsufi-test.md).
 
 `WATCHED_MODELS=all` surveille les deux catalogues. Pour sélectionner des offres, utiliser les codes Kimsufi préfixés par `kimsufi:` (par exemple `kimsufi:24sk10`) et conserver les codes VPS voulus dans la même liste. La commande Telegram `/models` accepte aussi ces codes. Les filtres de localité, région et filiale sont communs. Le filtre de système concerne uniquement les VPS : les stocks Kimsufi ne donnent pas de disponibilité Linux/Windows.
 
@@ -95,6 +96,7 @@ Avec cette configuration, Discord reçoit les textes français et Telegram les t
 
 | Variable | Ce qu'elle filtre | Exemple |
 | --- | --- | --- |
+| `ENABLE_KIMSUFI` | Active le catalogue Kimsufi (`false` par défaut) | `true` |
 | `WATCHED_MODELS` | Codes exacts ou alias de modèles | `vps-2027-model3,vps-2` |
 | `WATCHED_SYSTEMS` | Systèmes d'exploitation | `linux,windows` |
 | `WATCHED_DATACENTERS` | Codes ou anciens noms courts de datacenters | `BHS,SGP` |
@@ -119,7 +121,7 @@ Au moins un canal doit être configuré, sauf avec `DRY_RUN=true`. Pour ne pas u
 
 ## Format des notifications
 
-Les alertes indiquent directement le statut, le modèle, l'heure UTC et la localité. Le nom du modèle renvoie au configurateur OVHcloud.
+Les alertes indiquent directement le statut, le modèle, l'heure UTC et la localité. Le lien du modèle VPS renvoie au configurateur OVHcloud ; celui de Kimsufi ouvre le catalogue officiel avec le code du modèle dans l’URL.
 
 **Exemple français**
 
@@ -230,7 +232,7 @@ Pour un signalement de sécurité, utiliser le signalement privé GitHub lorsqu'
 
 ## English
 
-VPS Checker monitors OVHcloud VPS availability and sends changes to Discord, Telegram, or both. It is written in Rust, runs with Docker Compose, and does not require OVHcloud credentials.
+VPS Checker monitors OVHcloud VPS and dedicated Kimsufi server availability, and sends changes to Discord, Telegram, or both. It is written in Rust, runs with Docker Compose, and does not require OVHcloud credentials.
 
 > VPS Checker is an independent project and is not affiliated with OVHcloud.
 
@@ -240,6 +242,7 @@ This original project was developed after a functional review of [nashdv/vps-che
 
 - [Features](#features)
 - [Quick start](#quick-start)
+- [Kimsufi catalog](#kimsufi-catalog)
 - [Configuration](#configuration-1)
 - [Notification format](#notification-format)
 - [Telegram commands](#telegram-commands)
@@ -261,7 +264,7 @@ This original project was developed after a functional review of [nashdv/vps-che
 
 ## Quick start
 
-The current version is **0.3.1**. The public [GHCR image](https://github.com/Thana-Teros/vps-checker/pkgs/container/vps-checker) supports Linux amd64 and arm64. No `docker login` is needed. Image digests and release checks are listed in [VERSIONS.md](VERSIONS.md).
+The current version is **0.4.0**. The public [GHCR image](https://github.com/Thana-Teros/vps-checker/pkgs/container/vps-checker) supports Linux amd64 and arm64. No `docker login` is needed. Image digests and release checks are listed in [VERSIONS.md](VERSIONS.md).
 
 ### 1. Prepare the configuration
 
@@ -281,9 +284,9 @@ docker compose logs -f
 
 The service runs in the background. `docker compose logs -f` follows live logs; pressing `Ctrl+C` exits the log display without stopping the container.
 
-## Kimsufi catalog (development branch)
+## Kimsufi catalog
 
-Set `ENABLE_KIMSUFI=true` in `.env` to add dedicated Kimsufi servers alongside VPS monitoring. Models are discovered automatically and refreshed with `CATALOG_REFRESH_SECONDS`. Test prerelease: `0.4.0-kimsufi.1`. The `docker-compose.kimsufi.yml` override selects this image, enables Kimsufi, and uses a separate state volume. See [the test guide](docs/kimsufi-test.md).
+Set `ENABLE_KIMSUFI=true` in `.env` to add dedicated Kimsufi servers alongside VPS monitoring. Models are discovered automatically and refreshed with `CATALOG_REFRESH_SECONDS`. Kimsufi is included in stable version **0.4.0** and stays disabled by default to preserve existing VPS-only installations. The optional `docker-compose.kimsufi.yml` override enables Kimsufi and uses a separate state volume. See [the Kimsufi and migration guide](docs/kimsufi-test.md).
 
 `WATCHED_MODELS=all` monitors both catalogs. To select specific offers, prefix exact Kimsufi codes with `kimsufi:` (for example `kimsufi:24sk10`) and include the VPS codes you want in the same list. Telegram `/models` accepts the same codes. Location, region and subsidiary filters apply to both catalogs. System filters apply only to VPS; Kimsufi stock does not report Linux/Windows availability.
 
@@ -322,6 +325,7 @@ With this configuration, Discord messages are in French and Telegram messages ar
 
 | Variable | Filter | Example |
 | --- | --- | --- |
+| `ENABLE_KIMSUFI` | Enable the Kimsufi catalog (default: `false`) | `true` |
 | `WATCHED_MODELS` | Exact model codes or model aliases | `vps-2027-model3,vps-2` |
 | `WATCHED_SYSTEMS` | Operating systems | `linux,windows` |
 | `WATCHED_DATACENTERS` | Datacenter codes or legacy short names | `BHS,SGP` |
@@ -346,7 +350,7 @@ At least one channel is required unless `DRY_RUN=true`. Leave the unused channel
 
 ## Notification format
 
-Alerts show the status, model, UTC time, and location. The model name links to the OVHcloud configurator.
+Alerts show the status, model, UTC time, and location. VPS model links open the OVHcloud configurator; Kimsufi links open the official catalog with the model code in the URL.
 
 **French example**
 

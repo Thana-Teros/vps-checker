@@ -1,10 +1,11 @@
 services:
   vps-checker:
-    image: ghcr.io/thana-teros/vps-checker:0.3.1
+    image: ghcr.io/thana-teros/vps-checker:0.4.0
     restart: unless-stopped
     env_file: .env
     environment:
       STATE_FILE: /data/state.json
+      ENABLE_KIMSUFI: ${ENABLE_KIMSUFI:-false}
       NOTIFICATION_LANGUAGE: ${NOTIFICATION_LANGUAGE:-en}
       DISCORD_LANGUAGE: ${DISCORD_LANGUAGE:-}
       TELEGRAM_LANGUAGE: ${TELEGRAM_LANGUAGE:-}

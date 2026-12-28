@@ -1,52 +1,62 @@
-# Essayer Kimsufi sur un VPS
+# Kimsufi : déploiement et migration vers 0.4.0
 
-Préversion : **0.4.0-kimsufi.1**, sur la branche `feature/kimsufi-catalog`.
+La version stable **0.4.0** intègre les catalogues VPS et Kimsufi. L’image publique est `ghcr.io/thana-teros/vps-checker:0.4.0`.
 
-Le fichier Compose complémentaire utilise l'image de test GHCR, active Kimsufi et remplace le volume monté sous `/data` par un volume dédié. Le volume stable est conservé pour le retour arrière. Les réglages Telegram mémorisés dans le volume stable ne sont pas copiés : utiliser `/watch` dans le chat autorisé, ou définir `TELEGRAM_CHAT_ID`.
+## Installation ou mise à jour standard
 
-Depuis le répertoire du dépôt, conserver le fichier `.env` et sauvegarder les éventuelles modifications locales du Compose avant de changer de branche :
+Conserver le fichier `.env` contenant les secrets et les réglages existants. Dans le Compose utilisé sur le serveur, remplacer uniquement le tag de l’image par `0.4.0`, puis lancer :
 
 ```sh
-git fetch origin
-git switch --track origin/feature/kimsufi-catalog
+docker compose pull
+docker compose up -d
+docker compose logs -f
+```
+
+Le fichier `.env.example` fournit les paramètres de référence ; ne pas le recopier sur un `.env` déjà configuré.
+
+Activer Kimsufi dans `.env` :
+
+```dotenv
+ENABLE_KIMSUFI=true
+WATCHED_MODELS=all
+```
+
+`WATCHED_MODELS=all` inclut les deux catalogues. Pour une sélection, conserver les codes VPS voulus et ajouter les codes exacts Kimsufi préfixés par `kimsufi:`. La commande Telegram `/models` accepte la même syntaxe. Les filtres de datacenter, région et filiale s’appliquent aux deux catalogues. Le filtre Linux/Windows concerne les VPS uniquement.
+
+Les langues restent indépendantes : `DISCORD_LANGUAGE=fr` et `TELEGRAM_LANGUAGE=en`, par exemple. Le premier cycle initialise les nouvelles observations ; les alertes signalent ensuite les changements.
+
+## Depuis la VM de test Kimsufi
+
+Si la VM utilise déjà `0.4.0-kimsufi.1`, remplacer le tag de son image par `0.4.0` et conserver son montage de volume. Les réglages et observations restent ainsi disponibles.
+
+Si le déploiement utilise le fichier complémentaire `docker-compose.kimsufi.yml`, continuer à l’utiliser :
+
+```sh
 docker compose -f docker-compose.yml -f docker-compose.kimsufi.yml pull
 docker compose -f docker-compose.yml -f docker-compose.kimsufi.yml up -d
 docker compose -f docker-compose.yml -f docker-compose.kimsufi.yml logs -f
 ```
 
-Si la branche existe déjà localement, utiliser `git switch feature/kimsufi-catalog`, puis `git pull --ff-only`.
+Le fichier complémentaire utilise désormais l’image stable 0.4.0, active Kimsufi et conserve le volume `vps-checker-kimsufi-state`. Le Compose principal conserve son propre volume `vps-checker-state`. Passer d’un fichier à l’autre sélectionne donc un état différent.
 
-Les services ont le même nom et le même projet Compose : cette commande remplace l'instance existante par l'instance de test. Ne pas lancer une seconde instance avec le même bot Telegram.
+Un nouveau volume ne contient pas les réglages Telegram d’un autre volume. Utiliser `/watch` depuis un chat autorisé, ou définir `TELEGRAM_CHAT_ID`. Ne pas utiliser le même bot Telegram sur deux instances simultanées.
 
-Dans `.env`, `WATCHED_MODELS=all` permet de suivre les deux catalogues. Une liste de modèles VPS uniquement exclut Kimsufi : ajouter les codes Kimsufi souhaités avec le préfixe `kimsufi:`, ou utiliser `all`. Les filtres de datacenter, région et filiale continuent de s'appliquer.
+## Liens et retour arrière
 
-Les liens Kimsufi mènent au catalogue officiel avec le code du modèle dans l’URL ; ils ne préremplissent pas le panier.
+Les liens Kimsufi ouvrent le catalogue officiel avec le code du modèle dans l’URL ; ils ne préremplissent pas de panier.
 
-Les langues restent indépendantes : `DISCORD_LANGUAGE=fr`, `TELEGRAM_LANGUAGE=en`, par exemple. Le premier cycle initialise les observations ; les alertes suivantes signalent les changements. Pour recevoir un état disponible initial, définir `NOTIFY_INITIAL=true` avant le premier démarrage sur le nouveau volume.
-
-Retour à l'image stable avec le volume d'origine :
-
-```sh
-docker compose -f docker-compose.yml up -d
-```
-
-Le Compose principal reste épinglé sur `0.3.1`. Ne pas utiliser `down -v` si les volumes doivent être conservés.
+Avant une mise à jour, sauvegarder le volume employé. Pour revenir à la préversion testée ou à 0.3.1, remettre son tag d’image et conserver le montage du volume approprié ; restaurer la sauvegarde si nécessaire. Les tags et digests précédents sont consignés dans [VERSIONS.md](../VERSIONS.md). Ne pas utiliser `down -v` pour conserver les volumes.
 
 ## English
 
-Test prerelease: **0.4.0-kimsufi.1**, branch `feature/kimsufi-catalog`.
+Stable version **0.4.0** includes VPS and Kimsufi catalogs. Public image: `ghcr.io/thana-teros/vps-checker:0.4.0`.
 
-The additional Compose file selects the GHCR test image, enables Kimsufi, and mounts a separate state volume. The stable volume stays available for rollback. Persisted Telegram chat settings are not copied: use `/watch` from an authorized chat, or set `TELEGRAM_CHAT_ID`.
+Keep the existing `.env` and volume mount. Change the image tag to `0.4.0`, then run `docker compose pull` and `docker compose up -d`. Use `.env.example` as a reference without overwriting configured secrets.
 
-Run the commands above from the repository directory after preserving any local Compose edits. Keep your `.env` file. If the branch already exists locally, use `git switch feature/kimsufi-catalog` and `git pull --ff-only`.
+Set `ENABLE_KIMSUFI=true` to enable Kimsufi and `WATCHED_MODELS=all` to monitor both catalogs. Exact Kimsufi model codes use the prefix `kimsufi:`; Telegram `/models` accepts the same syntax. Location, region and subsidiary filters apply to both catalogs. Operating system filters apply only to VPS.
 
-The Compose project and service names stay the same, so the test replaces the running instance. Do not run a second instance with the same Telegram bot.
+Keep the same Compose files when upgrading the test VM. The optional `docker-compose.kimsufi.yml` now selects stable 0.4.0 and retains the separate `vps-checker-kimsufi-state` volume. The main Compose file uses `vps-checker-state`. Switching files selects a different state volume.
 
-Set `WATCHED_MODELS=all` to watch both catalogs, or add exact Kimsufi model codes prefixed with `kimsufi:` to your existing list. Datacenter, region and subsidiary filters still apply. Channel languages remain independent.
+Channel languages remain independent. A new volume starts without another volume’s Telegram settings: use `/watch` from an allowed chat, or configure `TELEGRAM_CHAT_ID`. Run one instance per Telegram bot.
 
-Kimsufi links open the official catalog with the model code in the URL; they do not prefill a cart.
-
-The first cycle records the baseline. Set `NOTIFY_INITIAL=true` before the first start on the new volume if you want initial availability alerts.
-
-To roll back to stable with the original volume, run `docker compose -f docker-compose.yml up -d`. The main Compose file still pins `0.3.1`. Keep the volumes by avoiding `down -v`.
-
+Kimsufi links open the official catalog with the model code and do not prefill a cart. Back up the active volume before upgrading. To roll back, restore a previous image tag and the appropriate volume backup when needed. Previous digests are recorded in [VERSIONS.md](../VERSIONS.md). Avoid `down -v` to preserve volumes.

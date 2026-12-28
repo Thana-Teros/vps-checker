@@ -3,7 +3,7 @@ on:
   push:
     tags: ["v*", "!v*-kimsufi.*"]
 permissions:
-  contents: read
+  contents: write
   actions: read
   packages: write
 concurrency:
@@ -78,3 +78,19 @@ jobs:
           name: image-digest
           path: digest.txt
 
+      - name: Verify anonymous registry access
+        run: |
+          export DOCKER_CONFIG=$(mktemp -d)
+          docker manifest inspect "ghcr.io/thana-teros/vps-checker:$VERSION" > public-manifest.json
+          jq -e '.manifests | length == 2' public-manifest.json
+          docker pull --platform linux/amd64 "ghcr.io/thana-teros/vps-checker:$VERSION"
+      - name: Publish GitHub release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          test -f "docs/releases/$VERSION.md"
+          if gh release view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "Release already exists: $GITHUB_REF_NAME"
+          else
+            gh release create "$GITHUB_REF_NAME" digest.txt --repo "$GITHUB_REPOSITORY" --verify-tag --latest --title "VPS Checker $VERSION" --notes-file "docs/releases/$VERSION.md"
+          fi
