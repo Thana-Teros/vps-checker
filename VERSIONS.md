@@ -1,5 +1,14 @@
-Attempting to perform the InitializeDefaultDrives operation on the 'FileSystem' provider failed.
 # Versions
+
+## 0.4.0-kimsufi.1 — préversion Kimsufi
+
+- Branche isolée : feature/kimsufi-catalog ; aucun changement sur main ou sur le tag d'image 0.3.1.
+- Catalogue Kimsufi dynamique, variantes matérielles distinctes, alertes Discord/Telegram en français et anglais.
+- Tests de régression Rust, contrôle API réel et contrôle Kimsufi/VPS avec persistance en conteneur prévus dans la CI.
+- Publication GHCR conditionnée au succès des tests Rust et Docker amd64/arm64 ; publication des artefacts exacts testés.
+- Fichier docker-compose.kimsufi.yml : image de test, activation Kimsufi et volume d'état séparé pour préserver le volume stable.
+- La version stable 0.3.1 et ses digests ci-dessous sont conservés. Aucune image précédente n'est remplacée.
+- Les résultats définitifs, digests et liens de validation seront ajoutés après publication.
 
 ## 0.3.1 — validée et publiée le 27 décembre 2026
 

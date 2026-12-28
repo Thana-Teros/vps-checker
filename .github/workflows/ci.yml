@@ -103,6 +103,28 @@ jobs:
           docker logs checker-ci > run.log 2>&1
           docker stop checker-ci
           test "$(docker inspect --format '{{.State.ExitCode}}' checker-ci)" = 0
+      - name: Kimsufi container read-only API and persistence test
+        if: matrix.arch == 'amd64'
+        run: |
+          docker volume create kimsufi-ci-state
+          docker run -d --name kimsufi-ci --read-only --cap-drop ALL --security-opt no-new-privileges -v kimsufi-ci-state:/data -e DRY_RUN=true -e ENABLE_KIMSUFI=true -e OVH_SUBSIDIARIES=FR -e CHECK_INTERVAL_SECONDS=30 checker:test
+          for i in $(seq 1 12); do
+            sleep 10
+            docker cp kimsufi-ci:/data/state.json kimsufi-state.json || continue
+            if jq -e '[.observations[] | select(.key.plan | startswith("kimsufi:"))] | length > 0' kimsufi-state.json; then break; fi
+          done
+          jq -e '[.observations[] | select(.key.plan | startswith("kimsufi:"))] | length > 0' kimsufi-state.json
+          jq -e '[.observations[] | select(.key.plan | startswith("vps-"))] | length > 0' kimsufi-state.json
+          jq -e '[.observations[] | select(.key.plan | startswith("kimsufi:")) | .key.variant | length > 0] | all' kimsufi-state.json
+          docker exec kimsufi-ci /usr/local/bin/vps-checker --health
+          docker restart kimsufi-ci
+          sleep 45
+          docker exec kimsufi-ci /usr/local/bin/vps-checker --health
+          docker cp kimsufi-ci:/data/state.json kimsufi-restarted.json
+          jq -e '[.observations[] | select(.key.plan | startswith("kimsufi:"))] | length > 0' kimsufi-restarted.json
+          docker logs kimsufi-ci > kimsufi-run.log 2>&1
+          docker stop kimsufi-ci
+          test "$(docker inspect --format '{{.State.ExitCode}}' kimsufi-ci)" = 0
       - name: Retain tested image
         run: docker save checker:test | gzip > checker-image.tar.gz
       - uses: actions/upload-artifact@v4
@@ -118,5 +140,84 @@ jobs:
             image-size.txt
             measurements.txt
             run.log
+            kimsufi-run.log
+            kimsufi-state.json
+            kimsufi-restarted.json
           if-no-files-found: ignore
 
+  publish-kimsufi-test:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/feature/kimsufi-catalog'
+    needs: [rust, docker]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      actions: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check isolated prerelease version
+        run: |
+          test "$GITHUB_REF_NAME" = "feature/kimsufi-catalog"
+          version="0.4.0-kimsufi.1"
+          grep -qx "version = \"$version\"" Cargo.toml
+          echo "VERSION=$version" >> "$GITHUB_ENV"
+          echo "VALIDATED_RUN=$GITHUB_RUN_ID" >> "$GITHUB_ENV"
+      - uses: actions/download-artifact@v4
+        with:
+          name: image-amd64
+          path: image-amd64
+          run-id: ${{ env.VALIDATED_RUN }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+      - uses: actions/download-artifact@v4
+        with:
+          name: image-arm64
+          path: image-arm64
+          run-id: ${{ env.VALIDATED_RUN }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Publish validated images and multi-architecture manifest
+        run: |
+          image=ghcr.io/thana-teros/vps-checker
+          : > arch-digests.txt
+          for arch in amd64 arm64; do
+            gunzip -c "image-$arch/checker-image.tar.gz" | docker load
+            test "$(docker image inspect checker:test --format '{{.Architecture}}')" = "$arch"
+            tag="$image:$VERSION-$arch"
+            local_id=$(docker image inspect checker:test --format '{{.Id}}')
+            if docker buildx imagetools inspect --raw "$tag" > existing.json 2>/dev/null; then
+              test "$(jq -r '.config.digest' existing.json)" = "$local_id" || { echo "Immutable tag differs: $tag"; exit 1; }
+            else
+              docker tag checker:test "$tag"
+              docker push "$tag"
+            fi
+            digest=$(docker buildx imagetools inspect "$tag" | awk '/^Digest:/ {print $2; exit}')
+            test -n "$digest"
+            echo "$digest" >> arch-digests.txt
+          done
+          if docker buildx imagetools inspect --raw "$image:$VERSION" > existing-index.json 2>/dev/null; then
+            jq -r '.manifests[].digest' existing-index.json | sort > existing-digests.txt
+            sort arch-digests.txt > expected-digests.txt
+            diff -u expected-digests.txt existing-digests.txt
+          else
+            amd64=$(sed -n '1p' arch-digests.txt)
+            arm64=$(sed -n '2p' arch-digests.txt)
+            docker buildx imagetools create -t "$image:$VERSION" "$image@$amd64" "$image@$arm64"
+          fi
+          docker buildx imagetools inspect "$image:$VERSION" | tee digest.txt
+          cat digest.txt >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: image-digest
+          path: digest.txt
+
+      - name: Verify anonymous registry access
+        run: |
+          export DOCKER_CONFIG=$(mktemp -d)
+          docker manifest inspect "ghcr.io/thana-teros/vps-checker:$VERSION" > public-manifest.json
+          jq -e '.manifests | length == 2' public-manifest.json
+          docker pull --platform linux/amd64 "ghcr.io/thana-teros/vps-checker:$VERSION"

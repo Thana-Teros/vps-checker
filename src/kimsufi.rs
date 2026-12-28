@@ -179,7 +179,7 @@ mod tests {
         assert_eq!(status("future"), None);
     }
     #[test]
-    fn hardware_variants_are_distinct_and_conflicts_are_ignored() {
+    fn hardware_variants_are_distinct() {
         let plans = Plans::from([("kimsufi:p".into(), "KS-1".into())]);
         let rows: Vec<Stock> = serde_json::from_str(r#"[{"planCode":"p","fqn":"ram-a.disk-a","datacenters":[{"datacenter":"gra","availability":"1H"}]},{"planCode":"p","fqn":"ram-b.disk-b","datacenters":[{"datacenter":"gra","availability":"unavailable"}]}]"#).unwrap();
         let obs = observations(rows, "FR", &plans).unwrap();
@@ -189,6 +189,20 @@ mod tests {
             obs.iter()
                 .all(|o| o.selected(&crate::config::Filters::default()))
         );
+    }
+
+    #[test]
+    fn conflicting_and_unknown_stock_does_not_become_unavailable() {
+        let plans = Plans::from([("kimsufi:p".into(), "KS-1".into())]);
+        let rows = serde_json::from_str(r#"[{"planCode":"p","fqn":"variant","datacenters":[{"datacenter":"gra","availability":"1H-low"},{"datacenter":"gra","availability":"unavailable"},{"datacenter":"bhs","availability":"comingSoon"}]}]"#).unwrap();
+        assert!(observations(rows, "FR", &plans).is_err());
+    }
+
+    #[test]
+    fn old_vps_state_keys_remain_readable() {
+        let key: Key = serde_json::from_str(r#"{"subsidiary":"FR","plan":"vps-2027-model2","code":"eu-west-gra","system":"linux","remote_storage":false}"#).unwrap();
+        assert!(key.variant.is_empty());
+        assert!(serde_json::to_value(key).unwrap().get("variant").is_none());
     }
 
     #[tokio::test]

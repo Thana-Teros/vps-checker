@@ -221,6 +221,7 @@ impl State {
             }));
             event.show_subsidiaries = Some(self.observations.iter().any(|item| {
                 item.key.subsidiary != key.subsidiary
+                    && item.key.variant == key.variant
                     && item.key.plan == key.plan
                     && item.key.code == key.code
                     && item.key.system == key.system

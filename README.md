@@ -56,7 +56,7 @@ Le service démarre en arrière-plan. `docker compose logs -f` affiche les journ
 
 ## Catalogue Kimsufi (branche de développement)
 
-Activer `ENABLE_KIMSUFI=true` dans `.env` pour ajouter les serveurs dédiés Kimsufi aux VPS. Le catalogue est découvert automatiquement et actualisé avec `CATALOG_REFRESH_SECONDS`. La version publiée 0.3.1 ne contient pas cet ajout ; pour essayer cette branche, construire une image depuis ses sources.
+Activer `ENABLE_KIMSUFI=true` dans `.env` pour ajouter les serveurs dédiés Kimsufi aux VPS. Le catalogue est découvert automatiquement et actualisé avec `CATALOG_REFRESH_SECONDS`. La préversion de test est `0.4.0-kimsufi.1`. Le fichier `docker-compose.kimsufi.yml` sélectionne cette image, active Kimsufi et utilise un volume dédié. Voir [le guide de test](docs/kimsufi-test.md).
 
 `WATCHED_MODELS=all` surveille les deux catalogues. Pour sélectionner des offres, utiliser les codes Kimsufi préfixés par `kimsufi:` (par exemple `kimsufi:24sk10`) et conserver les codes VPS voulus dans la même liste. La commande Telegram `/models` accepte aussi ces codes. Les filtres de localité, région et filiale sont communs. Le filtre de système concerne uniquement les VPS : les stocks Kimsufi ne donnent pas de disponibilité Linux/Windows.
 
@@ -283,7 +283,7 @@ The service runs in the background. `docker compose logs -f` follows live logs; 
 
 ## Kimsufi catalog (development branch)
 
-Set `ENABLE_KIMSUFI=true` in `.env` to add dedicated Kimsufi servers alongside VPS monitoring. Models are discovered automatically and refreshed with `CATALOG_REFRESH_SECONDS`. Released image 0.3.1 does not contain this addition; build an image from this branch to try it.
+Set `ENABLE_KIMSUFI=true` in `.env` to add dedicated Kimsufi servers alongside VPS monitoring. Models are discovered automatically and refreshed with `CATALOG_REFRESH_SECONDS`. Test prerelease: `0.4.0-kimsufi.1`. The `docker-compose.kimsufi.yml` override selects this image, enables Kimsufi, and uses a separate state volume. See [the test guide](docs/kimsufi-test.md).
 
 `WATCHED_MODELS=all` monitors both catalogs. To select specific offers, prefix exact Kimsufi codes with `kimsufi:` (for example `kimsufi:24sk10`) and include the VPS codes you want in the same list. Telegram `/models` accepts the same codes. Location, region and subsidiary filters apply to both catalogs. System filters apply only to VPS; Kimsufi stock does not report Linux/Windows availability.
 
