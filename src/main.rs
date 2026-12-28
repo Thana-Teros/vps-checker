@@ -1,4 +1,5 @@
 mod config;
+mod kimsufi;
 mod model;
 mod notify;
 mod ovh;
@@ -35,7 +36,9 @@ async fn monitor(
 ) {
     let mut sources: BTreeMap<_, _> = SUBSIDIARIES
         .iter()
-        .map(|&s| {
+        .flat_map(|s| [(*s, false), (*s, true)])
+        .filter(|(_, kimsufi)| !*kimsufi || config.kimsufi)
+        .map(|s| {
             (
                 s,
                 Source {
@@ -68,7 +71,7 @@ async fn monitor(
         let mut observations = 0;
         let mut batch = Vec::new();
         let started = Instant::now();
-        for (&subsidiary, source) in &mut sources {
+        for (&(subsidiary, kimsufi), source) in &mut sources {
             let active: Vec<_> = filters
                 .iter()
                 .filter(|filter| config::matches(&filter.subsidiaries, subsidiary))
@@ -85,7 +88,11 @@ async fn monitor(
                 .last_catalog
                 .is_none_or(|last| last.elapsed() >= config.refresh);
             if refresh {
-                match ovh::catalog(&client, subsidiary).await {
+                match if kimsufi {
+                    kimsufi::catalog(&client, subsidiary).await
+                } else {
+                    ovh::catalog(&client, subsidiary).await
+                } {
                     Ok(plans) => {
                         source.plans = plans;
                         source.last_catalog = Some(Instant::now());
@@ -103,6 +110,8 @@ async fn monitor(
                 Err("no usable catalog".into())
             } else if selected.is_empty() {
                 Err("no selected plan in catalog".into())
+            } else if kimsufi {
+                kimsufi::stock(&client, subsidiary, &selected).await
             } else {
                 ovh::stock(&client, subsidiary, &selected).await
             };

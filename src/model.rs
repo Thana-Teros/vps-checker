@@ -8,6 +8,8 @@ pub struct Key {
     pub code: String,
     pub system: String,
     pub remote_storage: bool,
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub variant: String,
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize, Deserialize)]
@@ -35,6 +37,9 @@ pub struct Observation {
 }
 
 impl Observation {
+    pub fn is_kimsufi(&self) -> bool {
+        self.key.plan.starts_with("kimsufi:")
+    }
     pub fn region(&self) -> &str {
         self.key
             .code
@@ -52,11 +57,21 @@ impl Observation {
                     .regions
                     .iter()
                     .any(|r| region.starts_with(&format!("{r}-"))))
-            && matches(&filters.systems, &self.key.system)
+            && (self.is_kimsufi() || matches(&filters.systems, &self.key.system))
             && matches(&filters.subsidiaries, &self.key.subsidiary)
     }
 
     pub fn offer_url(&self) -> String {
+        if let Some(plan) = self.key.plan.strip_prefix("kimsufi:") {
+            let mut url = reqwest::Url::parse(if self.key.subsidiary == "FR" {
+                "https://eco.ovhcloud.com/fr/kimsufi/"
+            } else {
+                "https://eco.ovhcloud.com/en/kimsufi/"
+            })
+            .expect("static URL");
+            url.query_pairs_mut().append_pair("planCode", plan);
+            return url.into();
+        }
         let base = match self.key.subsidiary.as_str() {
             "US" => "https://us.ovhcloud.com/vps/",
             "CA" => "https://www.ovhcloud.com/en-ca/vps/",
@@ -124,6 +139,7 @@ mod tests {
                 code: "eu-west-gra".into(),
                 system: "linux".into(),
                 remote_storage: true,
+                variant: String::new(),
             },
             name: "VPS-2".into(),
             center: "GRA".into(),

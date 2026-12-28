@@ -99,12 +99,14 @@ fn event_text(event: &Event, language: &str) -> (String, String, String) {
             "Location",
         ),
     };
-    let system = if event.show_system.unwrap_or(true) {
+    let system = if obs.is_kimsufi() {
+        format!(" · {}", obs.key.variant)
+    } else if event.show_system.unwrap_or(true) {
         format!(" · {}", obs.key.system.to_uppercase())
     } else {
         String::new()
     };
-    let storage = if event.show_storage.unwrap_or(true) {
+    let storage = if !obs.is_kimsufi() && event.show_storage.unwrap_or(true) {
         match (language, obs.key.remote_storage) {
             ("fr", true) => " · stockage distant",
             ("fr", false) => " · stockage local",
@@ -138,7 +140,13 @@ fn event_text(event: &Event, language: &str) -> (String, String, String) {
         market
     );
     (
-        title.into(),
+        if obs.is_kimsufi() {
+            title
+                .replace("VPS OVHcloud", "Kimsufi OVHcloud")
+                .replace("OVHcloud VPS", "OVHcloud Kimsufi")
+        } else {
+            title.into()
+        },
         line,
         format!("{} : {}", location, obs.location(language)),
     )
@@ -303,6 +311,7 @@ mod tests {
                     code: "ca-east-bhs".into(),
                     system: "windows".into(),
                     remote_storage: false,
+                    variant: String::new(),
                 },
                 name: "VPS-2 2027".into(),
                 center: "BHS".into(),
@@ -354,6 +363,29 @@ mod tests {
             }
         }
         let mut special = event.clone();
+        let mut kimsufi = event.clone();
+        kimsufi.observation.key.plan = "kimsufi:24sk10".into();
+        kimsufi.observation.key.variant = "24sk10.ram-32g.disk-2x2tb".into();
+        kimsufi.observation.key.system = "baremetal".into();
+        kimsufi.observation.name = "KS-1".into();
+        for language in ["fr", "en"] {
+            for status in [Availability::Available, Availability::Unavailable] {
+                kimsufi.observation.status = status;
+                let text = telegram_event(&kimsufi, language);
+                let discord = discord_payload(&kimsufi, language);
+                let expected = match (language, status) {
+                    ("fr", Availability::Available) => "Kimsufi OVHcloud — disponible",
+                    ("fr", _) => "Kimsufi OVHcloud — indisponible",
+                    (_, Availability::Available) => "OVHcloud Kimsufi — available",
+                    _ => "OVHcloud Kimsufi — unavailable",
+                };
+                assert!(text.contains(expected));
+                assert_eq!(discord["embeds"][0]["title"], expected);
+                assert!(text.contains("ram-32g.disk-2x2tb"));
+                assert!(!text.contains("BAREMETAL"));
+                assert!(text.contains("planCode=24sk10"));
+            }
+        }
         special.observation.name = "VPS <3 & \"4\"".into();
         let text = telegram_event(&special, "fr");
         assert!(text.contains("VPS &lt;3 &amp; &quot;4&quot;"));
