@@ -58,6 +58,8 @@ jobs:
             git fetch --no-tags origin "refs/tags/$tag:refs/tags/$tag"
             test "$(git rev-list -n 1 "$tag")" = "$RELEASE_SHA"
           else
+            git config user.name "$GITHUB_ACTOR"
+            git config user.email "${GITHUB_ACTOR_ID}+${GITHUB_ACTOR}@users.noreply.github.com"
             git tag -a "$tag" "$RELEASE_SHA" -m "VPS Checker 0.4.0 stable release"
             git push origin "refs/tags/$tag"
           fi
