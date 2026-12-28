@@ -53,11 +53,12 @@ jobs:
           docker rm "$container"
           cmp LICENSE checked-license
           cmp THIRD-PARTY-NOTICES.txt checked-notices
-          cp .env.example .env
+          mkdir -p config
+          cp .env.example config/.env
           docker compose --env-file .env.example config --quiet
           docker compose --env-file .env.example -f docker-compose.yml -f docker-compose.kimsufi.yml config --format json > kimsufi-compose.json
           jq -e ' .services["vps-checker"].environment.ENABLE_KIMSUFI == "true" ' kimsufi-compose.json
-          jq -e ' [.services["vps-checker"].volumes[] | select(.target == "/data") | .source] == ["vps-checker-kimsufi-state"] ' kimsufi-compose.json
+          jq -e '[.services["vps-checker"].volumes[].target] | sort == ["/config","/data","/data-kimsufi"]' kimsufi-compose.json
       - name: Real read-only API and stability test
         if: matrix.arch == 'amd64'
         run: |
@@ -74,15 +75,17 @@ jobs:
             docker stop "mode-$mode"
             test "$(docker inspect --format '{{.State.ExitCode}}' "mode-$mode")" = 0
           done
+          mkdir -p "$RUNNER_TEMP/checker-config"
+          chmod 777 "$RUNNER_TEMP/checker-config"
           docker volume create checker-ci-state
-          docker run -d --name checker-ci --read-only --cap-drop ALL --security-opt no-new-privileges -v checker-ci-state:/data -e DRY_RUN=true -e CHECK_INTERVAL_SECONDS=60 checker:test
+          docker run -d --name checker-ci --read-only --cap-drop ALL --security-opt no-new-privileges -v checker-ci-state:/data -v "$RUNNER_TEMP/checker-config:/config" -e DRY_RUN=true -e CHECK_INTERVAL_SECONDS=60 checker:test
           for i in $(seq 1 20); do
             sleep 30
             docker stats --no-stream --format '{{.CPUPerc}} CPU {{.MemUsage}} RAM' checker-ci | tee -a measurements.txt
             test "$(docker inspect --format '{{.State.Running}}' checker-ci)" = true
           done
           docker exec checker-ci /usr/local/bin/vps-checker --health
-          docker cp checker-ci:/data/state.json.health prior-health
+          docker cp checker-ci:/config/bot-state.json.health prior-health
           prior=$(cat prior-health)
           docker network disconnect bridge checker-ci
           sleep 75
@@ -92,7 +95,7 @@ jobs:
           for i in $(seq 1 5); do
             sleep 60
             docker logs checker-ci 2>&1 | tail -20
-            docker cp checker-ci:/data/state.json.health recovered-health
+            docker cp checker-ci:/config/bot-state.json.health recovered-health
             if test "$(cat recovered-health)" -gt "$prior" && test "$(cat recovered-health)" -ge "$reconnected" && docker exec checker-ci /usr/local/bin/vps-checker --health; then
               recovered=true
               break
@@ -106,28 +109,61 @@ jobs:
           docker logs checker-ci > run.log 2>&1
           docker stop checker-ci
           test "$(docker inspect --format '{{.State.ExitCode}}' checker-ci)" = 0
-      - name: Kimsufi container read-only API and persistence test
+      - name: Independent catalog volumes, switches and persistence
         if: matrix.arch == 'amd64'
         run: |
           docker volume create kimsufi-ci-state
-          docker run -d --name kimsufi-ci --read-only --cap-drop ALL --security-opt no-new-privileges -v kimsufi-ci-state:/data -e DRY_RUN=true -e ENABLE_KIMSUFI=true -e OVH_SUBSIDIARIES=FR -e CHECK_INTERVAL_SECONDS=30 checker:test
+          docker volume create kimsufi-ci-catalog
+          mkdir -p "$RUNNER_TEMP/catalog-config"
+          chmod 777 "$RUNNER_TEMP/catalog-config"
+          mounts="-v kimsufi-ci-state:/data -v kimsufi-ci-catalog:/data-kimsufi -v $RUNNER_TEMP/catalog-config:/config"
+          docker run -d --name kimsufi-ci --read-only --cap-drop ALL --security-opt no-new-privileges $mounts -e DRY_RUN=true -e ENABLE_VPS=true -e ENABLE_KIMSUFI=true -e OVH_SUBSIDIARIES=FR -e CHECK_INTERVAL_SECONDS=30 checker:test
           for i in $(seq 1 12); do
             sleep 10
-            docker cp kimsufi-ci:/data/state.json kimsufi-state.json || continue
-            if jq -e '[.observations[] | select(.key.plan | startswith("kimsufi:"))] | length > 0' kimsufi-state.json; then break; fi
+            docker cp kimsufi-ci:/data/state.json vps-state.json || continue
+            docker cp kimsufi-ci:/data-kimsufi/state.json kimsufi-state.json || continue
+            if jq -e '.observations | length > 0' kimsufi-state.json && jq -e '.observations | length > 0' vps-state.json; then break; fi
           done
-          jq -e '[.observations[] | select(.key.plan | startswith("kimsufi:"))] | length > 0' kimsufi-state.json
-          jq -e '[.observations[] | select(.key.plan | startswith("vps-"))] | length > 0' kimsufi-state.json
-          jq -e '[.observations[] | select(.key.plan | startswith("kimsufi:")) | .key.variant | length > 0] | all' kimsufi-state.json
+          jq -e '.observations | length > 0' vps-state.json
+          jq -e '[.observations[] | .key.plan | startswith("vps-")] | all' vps-state.json
+          jq -e '.observations | length > 0' kimsufi-state.json
+          jq -e '[.observations[] | .key.plan | startswith("kimsufi:")] | all' kimsufi-state.json
+          jq -e '[.observations[] | .key.variant | length > 0] | all' kimsufi-state.json
           docker exec kimsufi-ci /usr/local/bin/vps-checker --health
           docker restart kimsufi-ci
           sleep 45
           docker exec kimsufi-ci /usr/local/bin/vps-checker --health
-          docker cp kimsufi-ci:/data/state.json kimsufi-restarted.json
-          jq -e '[.observations[] | select(.key.plan | startswith("kimsufi:"))] | length > 0' kimsufi-restarted.json
+          docker cp kimsufi-ci:/data-kimsufi/state.json kimsufi-restarted.json
+          jq -e '.observations | length > 0' kimsufi-restarted.json
           docker logs kimsufi-ci > kimsufi-run.log 2>&1
           docker stop kimsufi-ci
           test "$(docker inspect --format '{{.State.ExitCode}}' kimsufi-ci)" = 0
+          docker run -d --name kimsufi-only --read-only $mounts -e DRY_RUN=true -e ENABLE_VPS=false -e ENABLE_KIMSUFI=true -e OVH_SUBSIDIARIES=FR checker:test
+          sleep 45
+          docker exec kimsufi-only /usr/local/bin/vps-checker --health
+          docker logs kimsufi-only > kimsufi-only.log 2>&1
+          grep -q 'Kimsufi FR:' kimsufi-only.log
+          ! grep -q 'VPS FR:' kimsufi-only.log
+          docker stop kimsufi-only
+          test "$(docker inspect --format '{{.State.ExitCode}}' kimsufi-only)" = 0
+          docker run -d --name vps-only --read-only $mounts -e DRY_RUN=true -e ENABLE_VPS=true -e ENABLE_KIMSUFI=false -e OVH_SUBSIDIARIES=FR checker:test
+          sleep 45
+          docker exec vps-only /usr/local/bin/vps-checker --health
+          docker logs vps-only > vps-only.log 2>&1
+          grep -q 'VPS FR:' vps-only.log
+          ! grep -q 'Kimsufi FR:' vps-only.log
+          docker cp vps-only:/data-kimsufi/state.json kimsufi-after-disable.json
+          jq -e '.observations | length > 0' kimsufi-after-disable.json
+          docker stop vps-only
+          test "$(docker inspect --format '{{.State.ExitCode}}' vps-only)" = 0
+          docker run -d --name catalogs-off --read-only $mounts -e DRY_RUN=true -e ENABLE_VPS=false -e ENABLE_KIMSUFI=false checker:test
+          sleep 5
+          docker exec catalogs-off /usr/local/bin/vps-checker --health
+          docker logs catalogs-off > catalogs-off.log 2>&1
+          ! grep -q 'VPS FR:' catalogs-off.log
+          ! grep -q 'Kimsufi FR:' catalogs-off.log
+          docker stop catalogs-off
+          test "$(docker inspect --format '{{.State.ExitCode}}' catalogs-off)" = 0
       - name: Retain tested image
         run: docker save checker:test | gzip > checker-image.tar.gz
       - uses: actions/upload-artifact@v4
@@ -146,4 +182,113 @@ jobs:
             kimsufi-run.log
             kimsufi-state.json
             kimsufi-restarted.json
+            vps-state.json
+            kimsufi-after-disable.json
+            kimsufi-only.log
+            vps-only.log
+            catalogs-off.log
           if-no-files-found: ignore
+
+  publish-stable:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && startsWith(github.event.head_commit.message, 'Prepare stable 0.4.0 release')
+    needs: [rust, docker]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      actions: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check stable version and use this validated run
+        run: |
+          test "$GITHUB_REF_NAME" = "main"
+          version="0.4.0"
+          grep -qx "version = \"$version\"" Cargo.toml
+          echo "VERSION=$version" >> "$GITHUB_ENV"
+          echo "VALIDATED_RUN=$GITHUB_RUN_ID" >> "$GITHUB_ENV"
+      - uses: actions/download-artifact@v4
+        with:
+          name: image-amd64
+          path: image-amd64
+          run-id: ${{ env.VALIDATED_RUN }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+      - uses: actions/download-artifact@v4
+        with:
+          name: image-arm64
+          path: image-arm64
+          run-id: ${{ env.VALIDATED_RUN }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Publish validated images and multi-architecture manifest
+        run: |
+          image=ghcr.io/thana-teros/vps-checker
+          : > arch-digests.txt
+          for arch in amd64 arm64; do
+            gunzip -c "image-$arch/checker-image.tar.gz" | docker load
+            test "$(docker image inspect checker:test --format '{{.Architecture}}')" = "$arch"
+            tag="$image:$VERSION-$arch"
+            config_path=$(tar -xOzf "image-$arch/checker-image.tar.gz" manifest.json | jq -r '.[0].Config')
+            local_id="sha256:$(tar -xOzf "image-$arch/checker-image.tar.gz" "$config_path" | sha256sum | awk '{print $1}')"
+            if docker buildx imagetools inspect --raw "$tag" > existing.json 2>/dev/null; then
+              test "$(jq -r '.config.digest' existing.json)" = "$local_id" || { echo "Immutable tag differs: $tag"; exit 1; }
+            else
+              docker tag checker:test "$tag"
+              docker push "$tag"
+            fi
+            digest=$(docker buildx imagetools inspect "$tag" | awk '/^Digest:/ {print $2; exit}')
+            test -n "$digest"
+            echo "$digest" >> arch-digests.txt
+          done
+          if docker buildx imagetools inspect --raw "$image:$VERSION" > existing-index.json 2>/dev/null; then
+            jq -r '.manifests[].digest' existing-index.json | sort > existing-digests.txt
+            sort arch-digests.txt > expected-digests.txt
+            diff -u expected-digests.txt existing-digests.txt
+          else
+            amd64=$(sed -n '1p' arch-digests.txt)
+            arm64=$(sed -n '2p' arch-digests.txt)
+            docker buildx imagetools create -t "$image:$VERSION" "$image@$amd64" "$image@$arm64"
+          fi
+          docker buildx imagetools inspect "$image:$VERSION" | tee digest.txt
+          cat digest.txt >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: image-digest
+          path: digest.txt
+
+      - name: Verify anonymous registry access
+        run: |
+          export DOCKER_CONFIG=$(mktemp -d)
+          docker manifest inspect "ghcr.io/thana-teros/vps-checker:$VERSION" > public-manifest.json
+          jq -e '.manifests | length == 2' public-manifest.json
+          docker pull --platform linux/amd64 "ghcr.io/thana-teros/vps-checker:$VERSION"
+      - name: Create and verify the stable Git tag
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          tag="v$VERSION"
+          existing=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$tag" --jq '.object.sha' 2>/dev/null || true)
+          if test -n "$existing"; then
+            type=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$tag" --jq '.object.type')
+            if test "$type" = "tag"; then
+              existing=$(gh api "repos/$GITHUB_REPOSITORY/git/tags/$existing" --jq '.object.sha')
+            fi
+            test "$existing" = "$GITHUB_SHA"
+          else
+            object=$(gh api --method POST "repos/$GITHUB_REPOSITORY/git/tags" -f tag="$tag" -f message="VPS Checker $VERSION stable release" -f object="$GITHUB_SHA" -f type=commit --jq '.sha')
+            gh api --method POST "repos/$GITHUB_REPOSITORY/git/refs" -f ref="refs/tags/$tag" -f sha="$object"
+          fi
+      - name: Publish GitHub release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          test -f "docs/releases/$VERSION.md"
+          if gh release view "v$VERSION" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "Release already exists: v$VERSION"
+          else
+            gh release create "v$VERSION" digest.txt --repo "$GITHUB_REPOSITORY" --verify-tag --latest --title "VPS Checker $VERSION" --notes-file "docs/releases/$VERSION.md"
+          fi

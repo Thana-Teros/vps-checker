@@ -255,7 +255,10 @@ pub async fn worker(client: Client, config: Config, state: Shared, telegram: boo
                 .data
                 .queue
                 .iter()
-                .find(|e| matches!(e.target, Target::Telegram(_)) == telegram)
+                .find(|e| {
+                    config.enabled_plan(&e.observation.key.plan)
+                        && matches!(e.target, Target::Telegram(_)) == telegram
+                })
                 .cloned()
         };
         let Some(event) = event else {

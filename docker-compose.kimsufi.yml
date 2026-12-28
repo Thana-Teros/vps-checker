@@ -1,10 +1,5 @@
-# Use with: docker compose -f docker-compose.yml -f docker-compose.kimsufi.yml up -d
+# Optional Kimsufi activation; storage is defined in the main Compose file.
 services:
   vps-checker:
-    image: ghcr.io/thana-teros/vps-checker:0.4.0
     environment:
       ENABLE_KIMSUFI: "true"
-    volumes:
-      - vps-checker-kimsufi-state:/data
-volumes:
-  vps-checker-kimsufi-state:

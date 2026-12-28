@@ -82,7 +82,10 @@ impl Filters {
 
 #[derive(Clone)]
 pub struct Config {
+    pub vps: bool,
     pub kimsufi: bool,
+    pub kimsufi_path: PathBuf,
+    pub bot_path: PathBuf,
     pub discord_language: String,
     pub telegram_language: String,
     pub discord: Option<String>,
@@ -113,11 +116,20 @@ fn ids(key: &str) -> Result<Vec<i64>, String> {
 }
 
 impl Config {
+    pub fn enabled_plan(&self, plan: &str) -> bool {
+        if plan.starts_with("kimsufi:") {
+            self.kimsufi
+        } else {
+            self.vps
+        }
+    }
+
     pub fn authorized_chat(&self, chat: i64) -> bool {
         self.allowed_chats.contains(&chat) || (chat > 0 && self.allowed_users.contains(&chat))
     }
 
     pub fn load() -> Result<Self, String> {
+        let _ = dotenvy::from_path("config/.env");
         let _ = dotenvy::dotenv();
         let language = get("NOTIFICATION_LANGUAGE")
             .unwrap_or_else(|| "en".into())
@@ -180,7 +192,12 @@ impl Config {
         };
         filters.validate()?;
         Ok(Self {
+            vps: as_bool("ENABLE_VPS", true)?,
             kimsufi: as_bool("ENABLE_KIMSUFI", false)?,
+            kimsufi_path: get("KIMSUFI_STATE_FILE")
+                .map_or_else(|| PathBuf::from("data-kimsufi/state.json"), PathBuf::from),
+            bot_path: get("BOT_STATE_FILE")
+                .map_or_else(|| PathBuf::from("config/bot-state.json"), PathBuf::from),
             discord_language,
             telegram_language,
             discord,

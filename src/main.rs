@@ -37,7 +37,7 @@ async fn monitor(
     let mut sources: BTreeMap<_, _> = SUBSIDIARIES
         .iter()
         .flat_map(|s| [(*s, false), (*s, true)])
-        .filter(|(_, kimsufi)| !*kimsufi || config.kimsufi)
+        .filter(|(_, kimsufi)| if *kimsufi { config.kimsufi } else { config.vps })
         .map(|s| {
             (
                 s,
@@ -117,6 +117,11 @@ async fn monitor(
             };
             match result {
                 Ok(rows) => {
+                    println!(
+                        "{} {subsidiary}: {} observations",
+                        if kimsufi { "Kimsufi" } else { "VPS" },
+                        rows.len()
+                    );
                     observations += rows.len();
                     batch.extend(rows);
                     successes += 1;
@@ -147,8 +152,8 @@ async fn monitor(
             "OVH poll: {successes} subsidiary responses, {observations} observations; elapsed {}s",
             started.elapsed().as_secs()
         );
-        if successes > 0 || filters.is_empty() {
-            let health = state::sidecar(&config.path, ".health");
+        if successes > 0 || filters.is_empty() || (!config.vps && !config.kimsufi) {
+            let health = state::sidecar(&config.bot_path, ".health");
             if let Err(error) = std::fs::write(
                 health,
                 time::OffsetDateTime::now_utc().unix_timestamp().to_string(),
@@ -204,7 +209,7 @@ async fn run() -> Result<(), String> {
     }
     let config = Config::load()?;
     if std::env::args().any(|arg| arg == "--health") {
-        if health(&config.path, config.interval) {
+        if health(&config.bot_path, config.interval) {
             return Ok(());
         }
         return Err("Health check: no recent successful OVH poll".into());
@@ -216,7 +221,7 @@ async fn run() -> Result<(), String> {
         .user_agent(concat!("vps-checker/", env!("CARGO_PKG_VERSION")))
         .build()
         .map_err(|_| "HTTP client creation failed")?;
-    let mut store = Store::open(&config.path)?;
+    let mut store = Store::open_catalogs(&config.path, &config.kimsufi_path, &config.bot_path)?;
     match std::fs::remove_file(state::sidecar(&config.path, ".health")) {
         Ok(()) => {}
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}

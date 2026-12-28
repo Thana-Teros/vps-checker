@@ -2,15 +2,23 @@ services:
   vps-checker:
     image: ghcr.io/thana-teros/vps-checker:0.4.0
     restart: unless-stopped
-    env_file: .env
+    env_file:
+      - path: .env
+        required: false
+      - path: ./config/.env
+        required: false
     environment:
+      BOT_STATE_FILE: /config/bot-state.json
       STATE_FILE: /data/state.json
-      ENABLE_KIMSUFI: ${ENABLE_KIMSUFI:-false}
-      NOTIFICATION_LANGUAGE: ${NOTIFICATION_LANGUAGE:-en}
-      DISCORD_LANGUAGE: ${DISCORD_LANGUAGE:-}
-      TELEGRAM_LANGUAGE: ${TELEGRAM_LANGUAGE:-}
+      KIMSUFI_STATE_FILE: /data-kimsufi/state.json
     volumes:
+      - type: bind
+        source: ./config
+        target: /config
+        bind:
+          create_host_path: false
       - vps-checker-state:/data
+      - vps-checker-kimsufi-data:/data-kimsufi
     read_only: true
     security_opt:
       - no-new-privileges:true
@@ -19,6 +27,4 @@ services:
     stop_grace_period: 30s
 volumes:
   vps-checker-state:
-
-
-
+  vps-checker-kimsufi-data:

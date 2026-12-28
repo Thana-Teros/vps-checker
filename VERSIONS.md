@@ -2,9 +2,10 @@
 
 ## 0.4.0 — préparation de la version stable
 
+- Activation indépendante de chaque catalogue : ENABLE_VPS et ENABLE_KIMSUFI ; deux volumes de données et un bind mount ./config commun au bot.
 - Surveillance Kimsufi intégrée à main et validée sur VM de test ; catalogue dynamique, variantes matérielles distinctes et notifications Discord/Telegram en français et anglais.
 - Kimsufi reste facultatif : ENABLE_KIMSUFI=false par défaut ; WATCHED_MODELS=all inclut les offres Kimsufi quand le catalogue est activé.
-- Docker Compose principal épinglé sur 0.4.0. Le Compose Kimsufi utilise aussi 0.4.0 et conserve un volume séparé.
+- Docker Compose principal épinglé sur 0.4.0. Le Compose complémentaire active Kimsufi avec les mêmes deux volumes et le même dossier de configuration.
 - README unique français puis anglais, exemple d’environnement et guide de migration mis à jour.
 - Les dépendances et leurs licences restent inchangées ; licence du code original GPL-3.0-or-later.
 - Images exactes de la version stable précédente 0.3.1 archivées depuis ses artefacts CI, sans reconstruction. SHA-256 des ZIP : amd64 c16c55fcac85ee3c9b826190f014423b7a9c5a2be62adeaaba43e71941161883 ; arm64 bae00702fe993c98eacb3fada738b69d5cda7d9921b140ef2bfe0e319597ff8d.
@@ -116,4 +117,3 @@ Première application Rust originale. Aucun livrable antérieur à archiver dans
 - CZ, FI, LT : absence de modèles renvoyés pour les dix codes 2025/2027 testés. EU : HTTP 500. Ces quatre filiales demeurent non validées. Les détails figurent dans [docs/audit.md](docs/audit.md) et [docs/ovhcloud-api-verification.json](docs/ovhcloud-api-verification.json).
 - Les trois modes ont été simulés. Aucun webhook ou bot réel n'a été utilisé. Les pages d'offres VPS officielles sont utilisées comme liens de référence, selon la filiale connue.
 - Aucune commande de VPS ni aucun déploiement sur une infrastructure utilisateur effectué.
-

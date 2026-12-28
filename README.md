@@ -30,7 +30,7 @@ Ce projet original s'appuie sur une analyse fonctionnelle de [nashdv/vps-checker
 - Envoie les alertes à Discord, Telegram ou aux deux.
 - Permet de choisir une langue par canal : français ou anglais.
 - Filtre les alertes par modèle, système, datacenter, région et filiale.
-- Conserve l'état et les notifications en attente dans un volume Docker.
+- Conserve les données VPS et Kimsufi dans deux volumes, avec les réglages communs dans un bind mount.
 - Ne passe aucune commande et n'utilise pas d'identifiants OVHcloud.
 
 ## Démarrage rapide
@@ -40,24 +40,28 @@ La version actuelle est **0.4.0**. L'image publique pour Linux amd64 et arm64 es
 ### 1. Préparer la configuration
 
 ```sh
-cp .env.example .env
+mkdir -p config
+cp .env.example config/.env
 ```
 
-Ouvrir ensuite `.env` et renseigner au moins un canal de notification. Ne jamais publier ce fichier : il contient les secrets des webhooks et du bot.
+Ouvrir ensuite `config/.env` et renseigner au moins un canal de notification. Ce fichier contient les secrets des webhooks et du bot ; le dossier `config` est exclu de Git.
 
-### 2. Démarrer VPS Checker
+### 2. Préparer les droits et démarrer VPS Checker
 
 ```sh
+sudo chown -R 65532:65532 config
+sudo chmod 700 config
+sudo chmod 600 config/.env
 docker compose pull
 docker compose up -d
 docker compose logs -f
 ```
 
-Le service démarre en arrière-plan. `docker compose logs -f` affiche les journaux en direct ; quitter cet affichage avec `Ctrl+C` ne stoppe pas le conteneur.
+Le conteneur utilise l’UID/GID 65532 et doit pouvoir écrire dans `config`. Les modifications ultérieures de `config/.env` peuvent se faire avec `sudo`. Le service démarre en arrière-plan. `docker compose logs -f` affiche les journaux en direct ; quitter cet affichage avec `Ctrl+C` ne stoppe pas le conteneur.
 
 ## Catalogue Kimsufi
 
-Activer `ENABLE_KIMSUFI=true` dans `.env` pour ajouter les serveurs dédiés Kimsufi aux VPS. Le catalogue est découvert automatiquement et actualisé avec `CATALOG_REFRESH_SECONDS`. Kimsufi est disponible dans la version stable **0.4.0**. Il est désactivé par défaut pour conserver le comportement des installations VPS existantes. Le fichier facultatif `docker-compose.kimsufi.yml` active Kimsufi et utilise un volume dédié. Voir [le guide Kimsufi et de migration](docs/kimsufi-test.md).
+Activer `ENABLE_KIMSUFI=true` dans `config/.env` pour ajouter les serveurs dédiés Kimsufi aux VPS. Le catalogue est découvert automatiquement et actualisé avec `CATALOG_REFRESH_SECONDS`. Kimsufi est disponible dans la version stable **0.4.0**. Il est désactivé par défaut pour conserver le comportement des installations VPS existantes. Les réglages `ENABLE_VPS` et `ENABLE_KIMSUFI` sont indépendants. Le fichier facultatif `docker-compose.kimsufi.yml` active Kimsufi avec les mêmes stockages que le Compose principal. Voir [le guide Kimsufi et de migration](docs/kimsufi-test.md).
 
 `WATCHED_MODELS=all` surveille les deux catalogues. Pour sélectionner des offres, utiliser les codes Kimsufi préfixés par `kimsufi:` (par exemple `kimsufi:24sk10`) et conserver les codes VPS voulus dans la même liste. La commande Telegram `/models` accepte aussi ces codes. Les filtres de localité, région et filiale sont communs. Le filtre de système concerne uniquement les VPS : les stocks Kimsufi ne donnent pas de disponibilité Linux/Windows.
 
@@ -67,7 +71,7 @@ Inspiration fonctionnelle : [TheoBrigitte/kimsufi-notifier](https://github.com/T
 
 ## Configuration
 
-Les réglages se trouvent dans `.env`. La liste complète avec les valeurs par défaut est dans [`.env.example`](.env.example).
+Les réglages se trouvent dans `config/.env`. Un ancien `.env` à la racine reste accepté ; `config/.env` prend priorité si les deux existent. Docker Compose 2.24 ou ultérieur est requis. La liste complète avec les valeurs par défaut est dans [`.env.example`](.env.example).
 
 ### Canaux et langues
 
@@ -96,6 +100,7 @@ Avec cette configuration, Discord reçoit les textes français et Telegram les t
 
 | Variable | Ce qu'elle filtre | Exemple |
 | --- | --- | --- |
+| `ENABLE_VPS` | Active le catalogue VPS (`true` par défaut) | `false` |
 | `ENABLE_KIMSUFI` | Active le catalogue Kimsufi (`false` par défaut) | `true` |
 | `WATCHED_MODELS` | Codes exacts ou alias de modèles | `vps-2027-model3,vps-2` |
 | `WATCHED_SYSTEMS` | Systèmes d'exploitation | `linux,windows` |
@@ -154,7 +159,7 @@ Envoyer `/start` ou `/help` au bot pour afficher l'aide. Les commandes sont limi
 | `/stop` | Arrête les alertes pour ce chat |
 | `/id` | Affiche l'identifiant du chat |
 
-Les changements effectués avec les commandes Telegram sont propres au chat et enregistrés dans le volume d'état.
+Les changements effectués avec les commandes Telegram sont propres au chat et enregistrés dans le bind mount de configuration.
 
 ## Modèles et localisations
 
@@ -182,7 +187,7 @@ Le code de région apparaît entre parenthèses après la localité. Exemples de
 - Les changements identiques observés dans plusieurs filiales au cours d'un cycle sont regroupés dans une alerte.
 - Les files d'envoi Discord et Telegram sont séparées et persistantes. Un doublon reste possible si le service distant accepte un message juste avant un arrêt du processus.
 
-Docker Compose conserve les observations, réglages Telegram et alertes en attente dans le volume `vps-checker-state`, monté sous `/data`. Garder ce volume lors des redémarrages. Ne pas partager le même volume ou le même bot entre plusieurs instances.
+Docker Compose monte deux volumes de données : `vps-checker-state` sous `/data` pour les VPS, et `vps-checker-kimsufi-data` sous `/data-kimsufi` pour Kimsufi. Le dossier hôte `./config` est monté sous `/config` et contient les paramètres et les réglages communs du bot. Chaque catalogue peut être désactivé sans effacer ses observations ou ses alertes en attente. Ne pas partager les stockages ou le même bot entre plusieurs instances.
 
 Après une première installation ou une migration depuis une autre application, le premier cycle initialise les observations. Les alertes déjà en attente avant la mise à jour peuvent conserver leur ancien format.
 
@@ -195,7 +200,7 @@ docker compose pull
 docker compose up -d
 ```
 
-Sauvegarder le volume avant une mise à jour. Pour revenir en arrière, remettre l'ancien tag ou le digest indiqué dans [VERSIONS.md](VERSIONS.md). Si le format de l'état a changé, restaurer aussi la sauvegarde du volume associée à cette version.
+Sauvegarder le dossier `config` et les deux volumes avant une mise à jour. Pour revenir en arrière, remettre l'ancien tag ou le digest indiqué dans [VERSIONS.md](VERSIONS.md). Si le format de l'état a changé, restaurer aussi la sauvegarde du volume associée à cette version.
 
 ## Migration
 
@@ -259,7 +264,7 @@ This original project was developed after a functional review of [nashdv/vps-che
 - Sends alerts to Discord, Telegram, or both.
 - Lets each channel use English or French independently.
 - Filters by model, operating system, datacenter, region, and OVHcloud subsidiary.
-- Stores state and pending notifications in a Docker volume.
+- Stores VPS and Kimsufi data in two volumes, with shared bot settings in a bind mount.
 - Does not place orders or use OVHcloud credentials.
 
 ## Quick start
@@ -269,24 +274,28 @@ The current version is **0.4.0**. The public [GHCR image](https://github.com/Tha
 ### 1. Prepare the configuration
 
 ```sh
-cp .env.example .env
+mkdir -p config
+cp .env.example config/.env
 ```
 
-Edit `.env` and configure at least one notification channel. Never publish this file; it contains webhook and bot secrets.
+Edit `config/.env` and configure at least one notification channel. This file contains webhook and bot secrets; the config directory is excluded from Git.
 
 ### 2. Start VPS Checker
 
 ```sh
+sudo chown -R 65532:65532 config
+sudo chmod 700 config
+sudo chmod 600 config/.env
 docker compose pull
 docker compose up -d
 docker compose logs -f
 ```
 
-The service runs in the background. `docker compose logs -f` follows live logs; pressing `Ctrl+C` exits the log display without stopping the container.
+The container runs as UID/GID 65532 and needs write access to the config directory. The service runs in the background. `docker compose logs -f` follows live logs; pressing `Ctrl+C` exits the log display without stopping the container.
 
 ## Kimsufi catalog
 
-Set `ENABLE_KIMSUFI=true` in `.env` to add dedicated Kimsufi servers alongside VPS monitoring. Models are discovered automatically and refreshed with `CATALOG_REFRESH_SECONDS`. Kimsufi is included in stable version **0.4.0** and stays disabled by default to preserve existing VPS-only installations. The optional `docker-compose.kimsufi.yml` override enables Kimsufi and uses a separate state volume. See [the Kimsufi and migration guide](docs/kimsufi-test.md).
+Set `ENABLE_KIMSUFI=true` in `config/.env` to add dedicated Kimsufi servers alongside VPS monitoring. Models are discovered automatically and refreshed with `CATALOG_REFRESH_SECONDS`. Kimsufi is included in stable version **0.4.0** and stays disabled by default to preserve existing VPS-only installations. The `ENABLE_VPS` and `ENABLE_KIMSUFI` switches are independent. The optional `docker-compose.kimsufi.yml` override enables Kimsufi with the same storage layout as the main Compose file. See [the Kimsufi and migration guide](docs/kimsufi-test.md).
 
 `WATCHED_MODELS=all` monitors both catalogs. To select specific offers, prefix exact Kimsufi codes with `kimsufi:` (for example `kimsufi:24sk10`) and include the VPS codes you want in the same list. Telegram `/models` accepts the same codes. Location, region and subsidiary filters apply to both catalogs. System filters apply only to VPS; Kimsufi stock does not report Linux/Windows availability.
 
@@ -296,7 +305,7 @@ Functional inspiration: [TheoBrigitte/kimsufi-notifier](https://github.com/TheoB
 
 ## Configuration
 
-Settings live in `.env`. The full list and defaults are in [`.env.example`](.env.example).
+Settings live in `config/.env`. A legacy root `.env` is also supported; `config/.env` takes precedence when both exist. Docker Compose 2.24 or later is required. The full list and defaults are in [`.env.example`](.env.example).
 
 ### Channels and languages
 
@@ -325,6 +334,7 @@ With this configuration, Discord messages are in French and Telegram messages ar
 
 | Variable | Filter | Example |
 | --- | --- | --- |
+| `ENABLE_VPS` | Enable the VPS catalog (default: `true`) | `false` |
 | `ENABLE_KIMSUFI` | Enable the Kimsufi catalog (default: `false`) | `true` |
 | `WATCHED_MODELS` | Exact model codes or model aliases | `vps-2027-model3,vps-2` |
 | `WATCHED_SYSTEMS` | Operating systems | `linux,windows` |
@@ -383,7 +393,7 @@ Send `/start` or `/help` to the bot to see its help. Commands are limited to use
 | `/stop` | Stop alerts for this chat |
 | `/id` | Show the chat ID |
 
-Telegram command changes apply to that chat and are stored in the state volume.
+Telegram command changes apply to that chat and are stored in the configuration bind mount.
 
 ## Models and locations
 
@@ -411,7 +421,7 @@ The region code follows the location in parentheses. Examples include `ca-east` 
 - Matching changes observed across subsidiaries in one polling cycle are grouped into one alert.
 - Discord and Telegram have separate persistent send queues. A duplicate is possible if a remote service accepts a message just before the process stops.
 
-Docker Compose stores observations, Telegram settings, and pending alerts in the `vps-checker-state` volume mounted at `/data`. Keep this volume across restarts. Do not share one volume or bot across multiple instances.
+Docker Compose mounts two data volumes: `vps-checker-state` at `/data` for VPS, and `vps-checker-kimsufi-data` at `/data-kimsufi` for Kimsufi. The host directory `./config` is bind-mounted at `/config` for shared bot parameters and persisted settings. Disabling a catalog preserves its observations and pending alerts. Do not share storage or a Telegram bot across instances.
 
 After a first install or migration from another application, the first polling cycle initializes observations. Alerts already queued before an upgrade may retain their earlier format.
 
@@ -424,7 +434,7 @@ docker compose pull
 docker compose up -d
 ```
 
-Back up the volume before upgrading. To roll back, restore the previous tag or image digest listed in [VERSIONS.md](VERSIONS.md). If the state format changed, also restore the volume backup for that version.
+Back up the config directory and both data volumes before upgrading. To roll back, restore the previous tag or image digest listed in [VERSIONS.md](VERSIONS.md). If the state format changed, also restore the volume backup for that version.
 
 ## Migration
 
@@ -456,5 +466,3 @@ For security reports, use GitHub private vulnerability reporting when available.
 - `notify`: delivery, backoff, and persistent queues.
 - `telegram`: authorized commands and per-chat settings.
 - `main`: orchestration, shutdown, and health checks.
-
-
