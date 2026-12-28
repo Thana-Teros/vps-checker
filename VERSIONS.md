@@ -1,15 +1,18 @@
 # Versions
 
-## 0.4.0 — préparation de la version stable
+## 0.4.0 — version stable validée et publiée le 28 décembre 2026
 
-- Activation indépendante de chaque catalogue : ENABLE_VPS et ENABLE_KIMSUFI ; deux volumes de données et un bind mount ./config commun au bot.
-- Surveillance Kimsufi intégrée à main et validée sur VM de test ; catalogue dynamique, variantes matérielles distinctes et notifications Discord/Telegram en français et anglais.
-- Kimsufi reste facultatif : ENABLE_KIMSUFI=false par défaut ; WATCHED_MODELS=all inclut les offres Kimsufi quand le catalogue est activé.
-- Docker Compose principal épinglé sur 0.4.0. Le Compose complémentaire active Kimsufi avec les mêmes deux volumes et le même dossier de configuration.
-- README unique français puis anglais, exemple d’environnement et guide de migration mis à jour.
-- Les dépendances et leurs licences restent inchangées ; licence du code original GPL-3.0-or-later.
-- Images exactes de la version stable précédente 0.3.1 archivées depuis ses artefacts CI, sans reconstruction. SHA-256 des ZIP : amd64 c16c55fcac85ee3c9b826190f014423b7a9c5a2be62adeaaba43e71941161883 ; arm64 bae00702fe993c98eacb3fada738b69d5cda7d9921b140ef2bfe0e319597ff8d.
-- Les tags 0.3.1 et 0.4.0-kimsufi.1 sont conservés. Les résultats définitifs et digests 0.4.0 seront ajoutés après validation et publication.
+- Commit du code stable validé : `7ee7a5598c645926dc11abca43424f91ea2238ea` ; tag annoté `v0.4.0`.
+- [Release GitHub 0.4.0](https://github.com/Thana-Teros/vps-checker/releases/tag/v0.4.0).
+- Image publique : `ghcr.io/thana-teros/vps-checker:0.4.0`, accessible sans authentification.
+- Digest multiarchitecture : `sha256:6f701a84f06322c7ed0e8f2ddfb0be2dfcace7d89d9b43111d3b233c51d71491`.
+- Digest du manifeste amd64 : `sha256:d30cfaddd323cf506c4c9844890c1563e12c44ed695e6d819c485e9f66db15fb`.
+- Digest du manifeste arm64 : `sha256:f94e616e4f5bffab5f3a944e971ac7206ed6be28f3d03e14be7c25f6a3b838c9`.
+- Validation CI complète : [run 52283449094](https://github.com/Thana-Teros/vps-checker/actions/runs/52283449094) ; formatage, Clippy, compilation, audit des dépendances, 17 tests Rust réussis (1 contrôle API en direct ignoré par défaut), images Docker amd64/arm64, vérification OVHcloud en lecture seule, stabilité prolongée, reprise après coupure réseau, arrêt propre et quatre combinaisons d’activation VPS/Kimsufi.
+- La CI a publié les artefacts exacts validés, vérifié le manifeste amd64/arm64 et réussi un pull anonyme de l’image 0.4.0.
+- Les catalogues VPS et Kimsufi sont indépendants. Leurs données ont deux volumes Docker ; les paramètres et réglages du bot partagent le bind mount `./config`. Les langues Discord et Telegram restent configurables séparément.
+- L’archive exacte de l’image précédente 0.3.1 reste conservée. SHA-256 des ZIP d’archives : amd64 `c16c55fcac85ee3c9b826190f014423b7a9c5a2be62adeaaba43e71941161883` ; arm64 `bae00702fe993c98eacb3fada738b69d5cda7d9921b140ef2bfe0e319597ff8d`.
+- Les tags 0.3.1 et 0.4.0-kimsufi.1 ont été conservés.
 
 ## 0.4.0-kimsufi.1 — préversion Kimsufi validée et publiée le 28 décembre 2026
 
