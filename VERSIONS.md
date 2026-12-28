@@ -1,14 +1,22 @@
 # Versions
 
-## 0.4.0-kimsufi.1 — préversion Kimsufi
+## 0.4.0-kimsufi.1 — préversion Kimsufi validée et publiée le 28 décembre 2026
 
 - Branche isolée : feature/kimsufi-catalog ; aucun changement sur main ou sur le tag d'image 0.3.1.
 - Catalogue Kimsufi dynamique, variantes matérielles distinctes, alertes Discord/Telegram en français et anglais.
-- Tests de régression Rust, contrôle API réel et contrôle Kimsufi/VPS avec persistance en conteneur prévus dans la CI.
+- Validation réussie : 13 tests Rust, formatage, Clippy, audit des dépendances, contrôles Docker amd64 et arm64, stabilité prolongée VPS, coupure/reprise réseau et arrêt propre. Le contrôle conteneur Kimsufi vérifie les observations VPS et Kimsufi, les variantes et la persistance après redémarrage.
+- Contrôle API local en lecture seule réussi : 26 offres Kimsufi et 569 observations pour FR. Aucun message réel envoyé.
+- Docker Compose de test validé : activation Kimsufi et volume dédié, langues héritées.
 - Publication GHCR conditionnée au succès des tests Rust et Docker amd64/arm64 ; publication des artefacts exacts testés.
 - Fichier docker-compose.kimsufi.yml : image de test, activation Kimsufi et volume d'état séparé pour préserver le volume stable.
 - La version stable 0.3.1 et ses digests ci-dessous sont conservés. Aucune image précédente n'est remplacée.
-- Les résultats définitifs, digests et liens de validation seront ajoutés après publication.
+- Commit de l’image testée : `2c677f57e342bf28aecd89a94cf665b6572ccd6d` ; tag Git : `v0.4.0-kimsufi.1`.
+- Image publique : `ghcr.io/thana-teros/vps-checker:0.4.0-kimsufi.1` ; accès anonyme et téléchargement amd64 vérifiés par la CI.
+- Digest multiarchitecture : `sha256:a9672604ab76038f001fb25f66416e2e7cc33eabc8ceb85e20f35012258db800`.
+- Digest amd64 : `sha256:40e638dfd44992e3793483ef5357eeeb890f656ea5edcdc5d0f6abae3a548d60`.
+- Digest arm64 : `sha256:2fd395fd968f914923ac42ad6f5109fb04bbb65b41fb8f176101f02721d92505`.
+- Digest stable 0.3.1 revérifié après publication : inchangé (`sha256:331e7b0df07f77bd6785b8b8f29cf3c0781193057fabdf19549d5c363bbe51de`).
+- [Validation et publication GHCR](https://github.com/Thana-Teros/vps-checker/actions/runs/52270504204) · [Guide de test et retour arrière](docs/kimsufi-test.md).
 
 ## 0.3.1 — validée et publiée le 27 décembre 2026
 
