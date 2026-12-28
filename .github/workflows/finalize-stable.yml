@@ -46,6 +46,7 @@ jobs:
           docker manifest inspect "$image:0.4.0" > public-manifest.json
           jq -e '[.manifests[] | "\(.platform.os)/\(.platform.architecture)"] | sort == ["linux/amd64","linux/arm64"]' public-manifest.json
           docker pull --platform linux/amd64 "$image:0.4.0"
+          git fetch --no-tags --depth=50 origin main
           git cat-file -e "$RELEASE_SHA^{commit}"
       - name: Create and verify the stable Git tag
         env:
