@@ -8,7 +8,7 @@
 - Digest multiarchitecture : `sha256:6f701a84f06322c7ed0e8f2ddfb0be2dfcace7d89d9b43111d3b233c51d71491`.
 - Digest du manifeste amd64 : `sha256:d30cfaddd323cf506c4c9844890c1563e12c44ed695e6d819c485e9f66db15fb`.
 - Digest du manifeste arm64 : `sha256:f94e616e4f5bffab5f3a944e971ac7206ed6be28f3d03e14be7c25f6a3b838c9`.
-- Validation CI complète : [run 52283449094](https://github.com/Thana-Teros/vps-checker/actions/runs/52283449094) ; formatage, Clippy, compilation, audit des dépendances, 17 tests Rust réussis (1 contrôle API en direct ignoré par défaut), images Docker amd64/arm64, vérification OVHcloud en lecture seule, stabilité prolongée, reprise après coupure réseau, arrêt propre et quatre combinaisons d’activation VPS/Kimsufi.
+- Validation réussie des jobs Rust, Docker amd64 et Docker arm64 : [run 52283449094](https://github.com/Thana-Teros/vps-checker/actions/runs/52283449094) ; formatage, Clippy, compilation, audit des dépendances, 17 tests Rust réussis (1 contrôle API en direct ignoré par défaut), vérification OVHcloud en lecture seule, stabilité prolongée, reprise après coupure réseau, arrêt propre et quatre combinaisons d’activation VPS/Kimsufi.
 - La CI a publié les artefacts exacts validés, vérifié le manifeste amd64/arm64 et réussi un pull anonyme de l’image 0.4.0.
 - Les catalogues VPS et Kimsufi sont indépendants. Leurs données ont deux volumes Docker ; les paramètres et réglages du bot partagent le bind mount `./config`. Les langues Discord et Telegram restent configurables séparément.
 - L’archive exacte de l’image précédente 0.3.1 reste conservée. SHA-256 des ZIP d’archives : amd64 `c16c55fcac85ee3c9b826190f014423b7a9c5a2be62adeaaba43e71941161883` ; arm64 `bae00702fe993c98eacb3fada738b69d5cda7d9921b140ef2bfe0e319597ff8d`.
