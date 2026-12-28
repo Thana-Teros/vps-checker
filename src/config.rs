@@ -82,6 +82,7 @@ impl Filters {
 
 #[derive(Clone)]
 pub struct Config {
+    pub kimsufi: bool,
     pub discord_language: String,
     pub telegram_language: String,
     pub discord: Option<String>,
@@ -179,6 +180,7 @@ impl Config {
         };
         filters.validate()?;
         Ok(Self {
+            kimsufi: as_bool("ENABLE_KIMSUFI", false)?,
             discord_language,
             telegram_language,
             discord,

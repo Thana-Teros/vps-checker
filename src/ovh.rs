@@ -112,6 +112,7 @@ fn observations(
                     code: dc.code.clone(),
                     system: system.into(),
                     remote_storage: dc.remote_storage,
+                    variant: String::new(),
                 };
                 let obs = Observation {
                     key: key.clone(),

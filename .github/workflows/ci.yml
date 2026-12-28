@@ -1,7 +1,7 @@
 name: Validate Rust and container images
 on:
   push:
-    branches: [main, "dev/**"]
+    branches: [main, "dev/**", "feature/**"]
     paths-ignore: ["VERSIONS.md"]
   pull_request:
   workflow_dispatch:

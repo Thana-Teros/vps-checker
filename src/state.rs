@@ -128,6 +128,7 @@ impl State {
                 event.target == target
                     && event.initial == initial
                     && event.observation.status == obs.status
+                    && key.variant == obs.key.variant
                     && key.plan == obs.key.plan
                     && key.code == obs.key.code
                     && key.remote_storage == obs.key.remote_storage
@@ -237,6 +238,7 @@ mod tests {
 
     fn config() -> Config {
         Config {
+            kimsufi: false,
             discord_language: "en".into(),
             telegram_language: "en".into(),
             discord: Some("fake".into()),
@@ -264,6 +266,7 @@ mod tests {
                 code: "eu-west-x".into(),
                 system: "linux".into(),
                 remote_storage: false,
+                variant: String::new(),
             },
             name: "P".into(),
             center: "X".into(),

@@ -54,6 +54,16 @@ docker compose logs -f
 
 Le service démarre en arrière-plan. `docker compose logs -f` affiche les journaux en direct ; quitter cet affichage avec `Ctrl+C` ne stoppe pas le conteneur.
 
+## Catalogue Kimsufi (branche de développement)
+
+Activer `ENABLE_KIMSUFI=true` dans `.env` pour ajouter les serveurs dédiés Kimsufi aux VPS. Le catalogue est découvert automatiquement et actualisé avec `CATALOG_REFRESH_SECONDS`. La version publiée 0.3.1 ne contient pas cet ajout ; pour essayer cette branche, construire une image depuis ses sources.
+
+`WATCHED_MODELS=all` surveille les deux catalogues. Pour sélectionner des offres, utiliser les codes Kimsufi préfixés par `kimsufi:` (par exemple `kimsufi:24sk10`) et conserver les codes VPS voulus dans la même liste. La commande Telegram `/models` accepte aussi ces codes. Les filtres de localité, région et filiale sont communs. Le filtre de système concerne uniquement les VPS : les stocks Kimsufi ne donnent pas de disponibilité Linux/Windows.
+
+Les variantes matérielles sont suivies séparément et leur identifiant est ajouté aux alertes pour distinguer les offres. Les délais `1H-high`, `1H-low` et les délais numériques en heures indiquent une disponibilité ; les valeurs inconnues et `comingSoon` ne produisent pas de disparition artificielle. Discord et Telegram reprennent leur langue configurée indépendamment.
+
+Inspiration fonctionnelle : [TheoBrigitte/kimsufi-notifier](https://github.com/TheoBrigitte/kimsufi-notifier), sous licence MIT. Cette intégration est écrite en Rust sans ajouter de dépendance.
+
 ## Configuration
 
 Les réglages se trouvent dans `.env`. La liste complète avec les valeurs par défaut est dans [`.env.example`](.env.example).
@@ -270,6 +280,16 @@ docker compose logs -f
 ```
 
 The service runs in the background. `docker compose logs -f` follows live logs; pressing `Ctrl+C` exits the log display without stopping the container.
+
+## Kimsufi catalog (development branch)
+
+Set `ENABLE_KIMSUFI=true` in `.env` to add dedicated Kimsufi servers alongside VPS monitoring. Models are discovered automatically and refreshed with `CATALOG_REFRESH_SECONDS`. Released image 0.3.1 does not contain this addition; build an image from this branch to try it.
+
+`WATCHED_MODELS=all` monitors both catalogs. To select specific offers, prefix exact Kimsufi codes with `kimsufi:` (for example `kimsufi:24sk10`) and include the VPS codes you want in the same list. Telegram `/models` accepts the same codes. Location, region and subsidiary filters apply to both catalogs. System filters apply only to VPS; Kimsufi stock does not report Linux/Windows availability.
+
+Hardware variants remain distinct and their identifier appears in alerts. `1H-high`, `1H-low` and numeric hourly delivery values indicate availability. Unknown values and `comingSoon` do not create false stock removals. Discord and Telegram keep their independently configured languages.
+
+Functional inspiration: [TheoBrigitte/kimsufi-notifier](https://github.com/TheoBrigitte/kimsufi-notifier), licensed under MIT. This integration is written in Rust without new dependencies.
 
 ## Configuration
 
