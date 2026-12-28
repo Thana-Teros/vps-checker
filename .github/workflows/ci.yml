@@ -188,7 +188,8 @@ jobs:
             gunzip -c "image-$arch/checker-image.tar.gz" | docker load
             test "$(docker image inspect checker:test --format '{{.Architecture}}')" = "$arch"
             tag="$image:$VERSION-$arch"
-            local_id=$(docker image inspect checker:test --format '{{.Id}}')
+            config_path=$(tar -xOzf "image-$arch/checker-image.tar.gz" manifest.json | jq -r '.[0].Config')
+            local_id="sha256:$(tar -xOzf "image-$arch/checker-image.tar.gz" "$config_path" | sha256sum | awk '{print $1}')"
             if docker buildx imagetools inspect --raw "$tag" > existing.json 2>/dev/null; then
               test "$(jq -r '.config.digest' existing.json)" = "$local_id" || { echo "Immutable tag differs: $tag"; exit 1; }
             else
