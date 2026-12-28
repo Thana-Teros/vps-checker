@@ -18,6 +18,7 @@ jobs:
   publish:
     runs-on: ubuntu-latest
     steps:
+      - uses: actions/checkout@v4
       - name: Verify successful validation of the exact source
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -77,6 +78,23 @@ jobs:
           docker manifest inspect "$IMAGE:$TEST_TAG" > public-manifest.json
           jq -e '[.manifests[].platform.architecture] | sort == ["amd64","arm64"]' public-manifest.json
           docker pull --platform linux/amd64 "$IMAGE:$TEST_TAG"
+      - name: Verify standalone Compose installation
+        run: |
+          mkdir -p config
+          cp .env.example config/.env
+          sed -i 's/^DRY_RUN=false$/DRY_RUN=true/; s/^OVH_SUBSIDIARIES=all$/OVH_SUBSIDIARIES=FR/; s/^ENABLE_VPS=true$/ENABLE_VPS=false/; s/^ENABLE_RISE=false$/ENABLE_RISE=true/; s/^ENABLE_SCALE=false$/ENABLE_SCALE=true/' config/.env
+          sudo chown 65532:$(id -g) config
+          sudo chmod 2770 config
+          docker compose config --format json > compose-check.json
+          jq -e --arg image "$IMAGE:$TEST_TAG" '.services["vps-checker"].image == $image and ([.services["vps-checker"].volumes[].target] | sort == ["/config","/data","/data-dedicated","/data-kimsufi"])' compose-check.json
+          docker compose up -d
+          for i in $(seq 1 12); do
+            sleep 10
+            if docker compose exec -T vps-checker /usr/local/bin/vps-checker --health && docker compose cp vps-checker:/data-dedicated/state.json compose-dedicated.json && jq -e '([.observations[].key.plan | startswith("rise:")] | any) and ([.observations[].key.plan | startswith("scale:")] | any)' compose-dedicated.json; then break; fi
+          done
+          docker compose exec -T vps-checker /usr/local/bin/vps-checker --health
+          jq -e '([.observations[].key.plan | startswith("rise:")] | any) and ([.observations[].key.plan | startswith("scale:")] | any)' compose-dedicated.json
+          docker compose down
       - uses: actions/upload-artifact@v4
         with:
           name: test-image-digest
