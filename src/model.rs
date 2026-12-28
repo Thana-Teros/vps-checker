@@ -63,8 +63,12 @@ impl Observation {
 
     pub fn offer_url(&self) -> String {
         if let Some(plan) = self.key.plan.strip_prefix("kimsufi:") {
-            let mut url =
-                reqwest::Url::parse("https://eco.ovhcloud.com/en/checkout/").expect("static URL");
+            let mut url = reqwest::Url::parse(if self.key.subsidiary == "FR" {
+                "https://eco.ovhcloud.com/fr/kimsufi/"
+            } else {
+                "https://eco.ovhcloud.com/en/kimsufi/"
+            })
+            .expect("static URL");
             url.query_pairs_mut().append_pair("planCode", plan);
             return url.into();
         }

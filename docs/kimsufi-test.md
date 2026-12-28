@@ -20,6 +20,8 @@ Les services ont le même nom et le même projet Compose : cette commande rempla
 
 Dans `.env`, `WATCHED_MODELS=all` permet de suivre les deux catalogues. Une liste de modèles VPS uniquement exclut Kimsufi : ajouter les codes Kimsufi souhaités avec le préfixe `kimsufi:`, ou utiliser `all`. Les filtres de datacenter, région et filiale continuent de s'appliquer.
 
+Les liens Kimsufi mènent au catalogue officiel avec le code du modèle dans l’URL ; ils ne préremplissent pas le panier.
+
 Les langues restent indépendantes : `DISCORD_LANGUAGE=fr`, `TELEGRAM_LANGUAGE=en`, par exemple. Le premier cycle initialise les observations ; les alertes suivantes signalent les changements. Pour recevoir un état disponible initial, définir `NOTIFY_INITIAL=true` avant le premier démarrage sur le nouveau volume.
 
 Retour à l'image stable avec le volume d'origine :
@@ -41,6 +43,8 @@ Run the commands above from the repository directory after preserving any local 
 The Compose project and service names stay the same, so the test replaces the running instance. Do not run a second instance with the same Telegram bot.
 
 Set `WATCHED_MODELS=all` to watch both catalogs, or add exact Kimsufi model codes prefixed with `kimsufi:` to your existing list. Datacenter, region and subsidiary filters still apply. Channel languages remain independent.
+
+Kimsufi links open the official catalog with the model code in the URL; they do not prefill a cart.
 
 The first cycle records the baseline. Set `NOTIFY_INITIAL=true` before the first start on the new volume if you want initial availability alerts.
 
