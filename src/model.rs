@@ -40,6 +40,24 @@ impl Observation {
     pub fn is_kimsufi(&self) -> bool {
         self.key.plan.starts_with("kimsufi:")
     }
+    pub fn is_dedicated(&self) -> bool {
+        self.key.plan.contains(':')
+    }
+
+    pub fn family(&self) -> &str {
+        match self.key.plan.split_once(':').map(|(family, _)| family) {
+            Some("kimsufi") => "Kimsufi",
+            Some("sys") => "So you Start",
+            Some("rise") => "Rise",
+            Some("advance") => "Advance",
+            Some("game") => "Game",
+            Some("scale") => "Scale",
+            Some("high-grade") => "High Grade",
+            Some(_) => "Bare Metal",
+            None => "VPS",
+        }
+    }
+
     pub fn region(&self) -> &str {
         self.key
             .code
@@ -57,7 +75,7 @@ impl Observation {
                     .regions
                     .iter()
                     .any(|r| region.starts_with(&format!("{r}-"))))
-            && (self.is_kimsufi() || matches(&filters.systems, &self.key.system))
+            && (self.is_dedicated() || matches(&filters.systems, &self.key.system))
             && matches(&filters.subsidiaries, &self.key.subsidiary)
     }
 
@@ -69,6 +87,18 @@ impl Observation {
                 "https://eco.ovhcloud.com/en/kimsufi/"
             })
             .expect("static URL");
+            url.query_pairs_mut().append_pair("planCode", plan);
+            return url.into();
+        }
+        if let Some((family, plan)) = self.key.plan.split_once(':') {
+            let lang = if self.key.subsidiary == "FR" { "fr" } else { "en" };
+            let base = if family == "sys" || family == "rise" {
+                let page = if family == "sys" { "so-you-start" } else { "rise" };
+                format!("https://eco.ovhcloud.com/{lang}/{page}/")
+            } else {
+                format!("https://www.ovhcloud.com/{lang}/bare-metal/prices/")
+            };
+            let mut url = reqwest::Url::parse(&base).expect("static URL");
             url.query_pairs_mut().append_pair("planCode", plan);
             return url.into();
         }

@@ -59,6 +59,22 @@ docker compose logs -f
 
 Le conteneur utilise l’UID/GID 65532 et doit pouvoir écrire dans `config`. Les modifications ultérieures de `config/.env` peuvent se faire avec `sudo`. Le service démarre en arrière-plan. `docker compose logs -f` affiche les journaux en direct ; quitter cet affichage avec `Ctrl+C` ne stoppe pas le conteneur.
 
+## Catalogues Eco et Bare Metal (branche d'essai)
+
+Les nouvelles gammes sont désactivées par défaut. Dans `config/.env`, passer les réglages voulus à `true` indépendamment des VPS et de Kimsufi :
+
+| Gamme | Réglage | Préfixe de modèle |
+| --- | --- | --- |
+| So you Start | `ENABLE_SO_YOU_START` | `sys:` |
+| Rise | `ENABLE_RISE` | `rise:` |
+| Advance | `ENABLE_ADVANCE` | `advance:` |
+| Game | `ENABLE_GAME` | `game:` |
+| Scale | `ENABLE_SCALE` | `scale:` |
+| High Grade (HCI, SAP, AI, STOR, SDS) | `ENABLE_HIGH_GRADE` | `high-grade:` |
+| Autres gammes dédiées découvertes | `ENABLE_OTHER_DEDICATED` | `other-dedicated:` |
+
+Le catalogue est actualisé automatiquement. Les variantes matérielles sont suivies séparément. Le troisième volume `vps-checker-dedicated-data` est monté sous `/data-dedicated` et conserve ses données lorsque des gammes sont désactivées. Les langues Discord et Telegram restent indépendantes. Pour un essai local, lancer `docker compose up -d --build` avec la configuration de cette branche.
+
 ## Catalogue Kimsufi
 
 Activer `ENABLE_KIMSUFI=true` dans `config/.env` pour ajouter les serveurs dédiés Kimsufi aux VPS. Le catalogue est découvert automatiquement et actualisé avec `CATALOG_REFRESH_SECONDS`. Kimsufi est disponible dans la version stable **0.4.0**. Il est désactivé par défaut pour conserver le comportement des installations VPS existantes. Les réglages `ENABLE_VPS` et `ENABLE_KIMSUFI` sont indépendants. Le fichier facultatif `docker-compose.kimsufi.yml` active Kimsufi avec les mêmes stockages que le Compose principal. Voir [le guide Kimsufi et de migration](docs/kimsufi-test.md).
@@ -200,7 +216,7 @@ docker compose pull
 docker compose up -d
 ```
 
-Sauvegarder le dossier `config` et les deux volumes avant une mise à jour. Pour revenir en arrière, remettre l'ancien tag ou le digest indiqué dans [VERSIONS.md](VERSIONS.md). Si le format de l'état a changé, restaurer aussi la sauvegarde du volume associée à cette version.
+Sauvegarder le dossier `config` et les trois volumes avant une mise à jour. Pour revenir en arrière, remettre l'ancien tag ou le digest indiqué dans [VERSIONS.md](VERSIONS.md). Si le format de l'état a changé, restaurer aussi la sauvegarde du volume associée à cette version.
 
 ## Migration
 
@@ -292,6 +308,22 @@ docker compose logs -f
 ```
 
 The container runs as UID/GID 65532 and needs write access to the config directory. The service runs in the background. `docker compose logs -f` follows live logs; pressing `Ctrl+C` exits the log display without stopping the container.
+
+## Eco and Bare Metal catalogs (test branch)
+
+New ranges are disabled by default. Enable each range independently in `config/.env`:
+
+| Range | Setting | Model prefix |
+| --- | --- | --- |
+| So you Start | `ENABLE_SO_YOU_START` | `sys:` |
+| Rise | `ENABLE_RISE` | `rise:` |
+| Advance | `ENABLE_ADVANCE` | `advance:` |
+| Game | `ENABLE_GAME` | `game:` |
+| Scale | `ENABLE_SCALE` | `scale:` |
+| High Grade (HCI, SAP, AI, STOR, SDS) | `ENABLE_HIGH_GRADE` | `high-grade:` |
+| Other discovered dedicated ranges | `ENABLE_OTHER_DEDICATED` | `other-dedicated:` |
+
+Catalogs refresh automatically. Hardware variants are tracked separately. The third volume `vps-checker-dedicated-data` is mounted at `/data-dedicated` and retains state when ranges are disabled. Discord and Telegram languages remain independent. For a local test, run `docker compose up -d --build` with this branch's configuration.
 
 ## Kimsufi catalog
 
@@ -434,7 +466,7 @@ docker compose pull
 docker compose up -d
 ```
 
-Back up the config directory and both data volumes before upgrading. To roll back, restore the previous tag or image digest listed in [VERSIONS.md](VERSIONS.md). If the state format changed, also restore the volume backup for that version.
+Back up the config directory and all three data volumes before upgrading. To roll back, restore the previous tag or image digest listed in [VERSIONS.md](VERSIONS.md). If the state format changed, also restore the volume backup for that version.
 
 ## Migration
 

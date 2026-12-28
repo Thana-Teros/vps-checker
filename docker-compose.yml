@@ -1,6 +1,6 @@
 services:
   vps-checker:
-    image: ghcr.io/thana-teros/vps-checker:0.4.0
+    build: .
     restart: unless-stopped
     env_file:
       - path: .env
@@ -11,6 +11,7 @@ services:
       BOT_STATE_FILE: /config/bot-state.json
       STATE_FILE: /data/state.json
       KIMSUFI_STATE_FILE: /data-kimsufi/state.json
+      DEDICATED_STATE_FILE: /data-dedicated/state.json
     volumes:
       - type: bind
         source: ./config
@@ -19,6 +20,7 @@ services:
           create_host_path: false
       - vps-checker-state:/data
       - vps-checker-kimsufi-data:/data-kimsufi
+      - vps-checker-dedicated-data:/data-dedicated
     read_only: true
     security_opt:
       - no-new-privileges:true
@@ -28,3 +30,4 @@ services:
 volumes:
   vps-checker-state:
   vps-checker-kimsufi-data:
+  vps-checker-dedicated-data:

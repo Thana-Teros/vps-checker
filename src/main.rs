@@ -36,8 +36,8 @@ async fn monitor(
 ) {
     let mut sources: BTreeMap<_, _> = SUBSIDIARIES
         .iter()
-        .flat_map(|s| [(*s, false), (*s, true)])
-        .filter(|(_, kimsufi)| if *kimsufi { config.kimsufi } else { config.vps })
+        .flat_map(|s| [(*s, "vps"), (*s, "kimsufi"), (*s, "eco"), (*s, "baremetalServers")])
+        .filter(|(_, kind)| match *kind { "vps" => config.vps, "kimsufi" => config.kimsufi, _ => !config.dedicated.is_empty() })
         .map(|s| {
             (
                 s,
@@ -71,7 +71,7 @@ async fn monitor(
         let mut observations = 0;
         let mut batch = Vec::new();
         let started = Instant::now();
-        for (&(subsidiary, kimsufi), source) in &mut sources {
+        for (&(subsidiary, kind), source) in &mut sources {
             let active: Vec<_> = filters
                 .iter()
                 .filter(|filter| config::matches(&filter.subsidiaries, subsidiary))
@@ -88,10 +88,10 @@ async fn monitor(
                 .last_catalog
                 .is_none_or(|last| last.elapsed() >= config.refresh);
             if refresh {
-                match if kimsufi {
-                    kimsufi::catalog(&client, subsidiary).await
-                } else {
-                    ovh::catalog(&client, subsidiary).await
+                match match kind {
+                    "kimsufi" => kimsufi::catalog(&client, subsidiary).await,
+                    "vps" => ovh::catalog(&client, subsidiary).await,
+                    _ => kimsufi::dedicated_catalog(&client, subsidiary, kind, &config).await,
                 } {
                     Ok(plans) => {
                         source.plans = plans;
@@ -110,7 +110,7 @@ async fn monitor(
                 Err("no usable catalog".into())
             } else if selected.is_empty() {
                 Err("no selected plan in catalog".into())
-            } else if kimsufi {
+            } else if kind != "vps" {
                 kimsufi::stock(&client, subsidiary, &selected).await
             } else {
                 ovh::stock(&client, subsidiary, &selected).await
@@ -119,7 +119,12 @@ async fn monitor(
                 Ok(rows) => {
                     println!(
                         "{} {subsidiary}: {} observations",
-                        if kimsufi { "Kimsufi" } else { "VPS" },
+                        match kind {
+                            "vps" => "VPS",
+                            "kimsufi" => "Kimsufi",
+                            "eco" => "Eco",
+                            _ => "Bare Metal",
+                        },
                         rows.len()
                     );
                     observations += rows.len();
@@ -152,7 +157,7 @@ async fn monitor(
             "OVH poll: {successes} subsidiary responses, {observations} observations; elapsed {}s",
             started.elapsed().as_secs()
         );
-        if successes > 0 || filters.is_empty() || (!config.vps && !config.kimsufi) {
+        if successes > 0 || filters.is_empty() || (!config.vps && !config.kimsufi && config.dedicated.is_empty()) {
             let health = state::sidecar(&config.bot_path, ".health");
             if let Err(error) = std::fs::write(
                 health,
@@ -221,8 +226,8 @@ async fn run() -> Result<(), String> {
         .user_agent(concat!("vps-checker/", env!("CARGO_PKG_VERSION")))
         .build()
         .map_err(|_| "HTTP client creation failed")?;
-    let mut store = Store::open_catalogs(&config.path, &config.kimsufi_path, &config.bot_path)?;
-    match std::fs::remove_file(state::sidecar(&config.path, ".health")) {
+    let mut store = Store::open_catalogs(&config.path, &config.kimsufi_path, &config.bot_path)?.with_dedicated(&config.dedicated_path)?;
+    match std::fs::remove_file(state::sidecar(&config.bot_path, ".health")) {
         Ok(()) => {}
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
         Err(error) => return Err(format!("Cannot reset health file: {error}")),

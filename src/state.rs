@@ -57,6 +57,7 @@ pub type Shared = Arc<Mutex<Store>>;
 pub struct Store {
     path: PathBuf,
     kimsufi_path: Option<PathBuf>,
+    dedicated_path: Option<PathBuf>,
     bot_path: Option<PathBuf>,
     pub data: State,
 }
@@ -72,6 +73,7 @@ impl Store {
         Ok(Self {
             path: path.to_owned(),
             kimsufi_path: None,
+            dedicated_path: None,
             bot_path: None,
             data,
         })
@@ -90,7 +92,14 @@ impl Store {
         {
             return Err("Kimsufi state file contains another catalog; keep the old combined file as STATE_FILE".into());
         }
-        // Import legacy combined observations; dedicated Kimsufi records take priority.
+        store.merge_catalog(secondary)?;
+        store.kimsufi_path = Some(kimsufi_path.to_owned());
+        Ok(store)
+    }
+
+    fn merge_catalog(&mut self, secondary: State) -> Result<(), String> {
+        let store = self;
+        // Dedicated records take priority over legacy combined observations.
         let mut observations: BTreeMap<_, _> = store
             .data
             .observations
@@ -132,8 +141,7 @@ impl Store {
                 ids.insert(event.id);
             }
         }
-        store.kimsufi_path = Some(kimsufi_path.to_owned());
-        Ok(store)
+        Ok(())
     }
 
     pub fn open_catalogs(
@@ -161,6 +169,23 @@ impl Store {
         Ok(store)
     }
 
+    pub fn with_dedicated(mut self, path: &Path) -> Result<Self, String> {
+        let absolute = std::path::absolute(path).map_err(|e| e.to_string())?;
+        for other in std::iter::once(&self.path).chain(self.kimsufi_path.iter()).chain(self.bot_path.iter()) {
+            if absolute == std::path::absolute(other).map_err(|e| e.to_string())? {
+                return Err("Dedicated state file must be different".into());
+            }
+        }
+        let secondary = Self::open(path)?.data;
+        if secondary.observations.iter().any(|o| !o.is_dedicated() || o.is_kimsufi())
+            || secondary.queue.iter().any(|e| !e.observation.is_dedicated() || e.observation.is_kimsufi()) {
+            return Err("Dedicated state file contains another catalog".into());
+        }
+        self.merge_catalog(secondary)?;
+        self.dedicated_path = Some(path.to_owned());
+        Ok(self)
+    }
+
     pub fn commit(&mut self, data: State) -> Result<(), String> {
         if let Some(path) = &self.kimsufi_path {
             let secondary = State {
@@ -186,6 +211,19 @@ impl Store {
             let mut primary = data.clone();
             primary.observations.retain(|o| !o.is_kimsufi());
             primary.queue.retain(|e| !e.observation.is_kimsufi());
+            if let Some(path) = &self.dedicated_path {
+                let separate = State {
+                    observations: data.observations.iter().filter(|o| o.is_dedicated() && !o.is_kimsufi()).cloned().collect(),
+                    queue: data.queue.iter().filter(|e| e.observation.is_dedicated() && !e.observation.is_kimsufi()).cloned().collect(),
+                    next_id: data.next_id,
+                    ..State::default()
+                };
+                if !separate.observations.is_empty() || !separate.queue.is_empty() || path.exists() {
+                    persist(path, &separate)?;
+                }
+                primary.observations.retain(|o| !o.is_dedicated());
+                primary.queue.retain(|e| !e.observation.is_dedicated());
+            }
             if let Some(settings_path) = &self.bot_path {
                 let common = State {
                     chats: data.chats.clone(),
@@ -373,6 +411,8 @@ mod tests {
         Config {
             vps: true,
             kimsufi: false,
+            dedicated: Vec::new(),
+            dedicated_path: "unused-dedicated".into(),
             kimsufi_path: "unused-kimsufi".into(),
             bot_path: "unused-config".into(),
             discord_language: "en".into(),
@@ -392,6 +432,19 @@ mod tests {
             autostart: true,
             dry_run: true,
         }
+    }
+
+    #[test]
+    fn additional_ranges_are_independently_enabled() {
+        let mut config = config();
+        config.vps = false;
+        config.dedicated = vec!["rise".into(), "scale".into()];
+        assert!(config.enabled_plan("rise:p"));
+        assert!(config.enabled_plan("scale:p"));
+        assert!(!config.enabled_plan("sys:p"));
+        assert!(!config.enabled_plan("game:p"));
+        assert!(!config.enabled_plan("kimsufi:p"));
+        assert!(!config.enabled_plan("p"));
     }
 
     fn obs(status: Availability) -> Observation {

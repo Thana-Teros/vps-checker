@@ -99,14 +99,14 @@ fn event_text(event: &Event, language: &str) -> (String, String, String) {
             "Location",
         ),
     };
-    let system = if obs.is_kimsufi() {
+    let system = if obs.is_dedicated() {
         format!(" · {}", obs.key.variant)
     } else if event.show_system.unwrap_or(true) {
         format!(" · {}", obs.key.system.to_uppercase())
     } else {
         String::new()
     };
-    let storage = if !obs.is_kimsufi() && event.show_storage.unwrap_or(true) {
+    let storage = if !obs.is_dedicated() && event.show_storage.unwrap_or(true) {
         match (language, obs.key.remote_storage) {
             ("fr", true) => " · stockage distant",
             ("fr", false) => " · stockage local",
@@ -140,10 +140,10 @@ fn event_text(event: &Event, language: &str) -> (String, String, String) {
         market
     );
     (
-        if obs.is_kimsufi() {
+        if obs.is_dedicated() {
             title
-                .replace("VPS OVHcloud", "Kimsufi OVHcloud")
-                .replace("OVHcloud VPS", "OVHcloud Kimsufi")
+                .replace("VPS OVHcloud", &format!("{} OVHcloud", obs.family()))
+                .replace("OVHcloud VPS", &format!("OVHcloud {}", obs.family()))
         } else {
             title.into()
         },

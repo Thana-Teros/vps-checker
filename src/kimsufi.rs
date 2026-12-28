@@ -48,6 +48,38 @@ pub async fn catalog(client: &reqwest::Client, subsidiary: &str) -> Result<Plans
     Ok(selected)
 }
 
+fn range(plan: &Plan) -> &'static str {
+    let name = plan.invoice_name.to_ascii_lowercase();
+    match name.split('-').next().unwrap_or_default() {
+        "ks" => "kimsufi",
+        "sys" => "sys",
+        "rise" => "rise",
+        "advance" => "advance",
+        "game" => "game",
+        "scale" => "scale",
+        "hgr" => "high-grade",
+        _ => "other-dedicated",
+    }
+}
+
+pub async fn dedicated_catalog(client: &reqwest::Client, subsidiary: &str, catalog: &str, config: &crate::config::Config) -> Result<Plans, String> {
+    let mut result = Plans::new();
+    let body = client
+            .get(format!("{}/order/catalog/public/{catalog}", endpoint(subsidiary)))
+            .query(&[("ovhSubsidiary", subsidiary)])
+            .send().await.map_err(|_| format!("{catalog}: network failure"))?
+            .error_for_status().map_err(|_| format!("{catalog}: HTTP failure"))?
+            .json::<Catalog>().await.map_err(|_| format!("{catalog}: invalid catalog"))?;
+        for plan in body.plans {
+            let family = range(&plan);
+            let key = format!("{family}:{}", plan.plan_code);
+            if family != "kimsufi" && config.enabled_plan(&key) {
+                result.insert(key, plan.invoice_name);
+            }
+        }
+    Ok(result)
+}
+
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
 struct Stock {
@@ -83,9 +115,9 @@ fn observations(
 ) -> Result<Vec<Observation>, String> {
     let mut result = BTreeMap::new();
     let mut conflicts = BTreeSet::new();
+    let by_code: BTreeMap<_, _> = plans.iter().filter_map(|(plan, name)| plan.split_once(':').map(|(_, code)| (code, (plan, name)))).collect();
     for row in rows {
-        let plan = format!("kimsufi:{}", row.plan_code);
-        let Some(name) = plans.get(&plan) else {
+        let Some(&(plan, name)) = by_code.get(row.plan_code.as_str()) else {
             continue;
         };
         if row.fqn.is_empty() {
@@ -155,18 +187,40 @@ pub async fn stock(
         ))
         .send()
         .await
-        .map_err(|_| "Kimsufi stock network failure")?
+        .map_err(|_| "Dedicated stock network failure")?
         .error_for_status()
-        .map_err(|e| format!("Kimsufi stock HTTP {:?}", e.status()))?
+        .map_err(|e| format!("Dedicated stock HTTP {:?}", e.status()))?
         .json::<Vec<Stock>>()
         .await
-        .map_err(|_| "invalid Kimsufi stock")?;
+        .map_err(|_| "invalid dedicated stock")?;
     observations(rows, subsidiary, plans)
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn dedicated_ranges_follow_commercial_names() {
+        for (name, expected) in [
+            ("SYS-1", "sys"),
+            ("RISE-GAME-1", "rise"),
+            ("ADVANCE-STOR", "advance"),
+            ("GAME-1", "game"),
+            ("SCALE-a1", "scale"),
+            ("HGR-SAP-1", "high-grade"),
+            ("HGR-HCI-a1", "high-grade"),
+            ("NEW-1", "other-dedicated"),
+            ("KS-1", "kimsufi"),
+        ] {
+            let plan = Plan {
+                plan_code: "p".into(),
+                invoice_name: name.into(),
+                product: "p".into(),
+            };
+            assert_eq!(range(&plan), expected);
+        }
+    }
+
     #[test]
     fn only_known_delivery_values_are_available() {
         assert_eq!(status("unavailable"), Some(Availability::Unavailable));
