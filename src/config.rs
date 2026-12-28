@@ -204,6 +204,7 @@ impl Config {
             ("game", "ENABLE_GAME"),
             ("scale", "ENABLE_SCALE"),
             ("high-grade", "ENABLE_HIGH_GRADE"),
+            ("infra", "ENABLE_INFRA"),
             ("other-dedicated", "ENABLE_OTHER_DEDICATED"),
         ] {
             if as_bool(setting, false)? {

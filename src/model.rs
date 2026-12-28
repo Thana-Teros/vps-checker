@@ -53,6 +53,7 @@ impl Observation {
             Some("game") => "Game",
             Some("scale") => "Scale",
             Some("high-grade") => "High Grade",
+            Some("infra") => "Infrastructure",
             Some(_) => "Bare Metal",
             None => "VPS",
         }

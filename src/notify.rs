@@ -396,6 +396,7 @@ mod tests {
             ("game:p", "Game"),
             ("scale:p", "Scale"),
             ("high-grade:p", "High Grade"),
+            ("infra:p", "Infrastructure"),
             ("other-dedicated:p", "Bare Metal"),
         ] {
             let mut dedicated = kimsufi.clone();

@@ -72,9 +72,16 @@ Les nouvelles gammes sont désactivées par défaut. Dans `config/.env`, passer 
 | Game | `ENABLE_GAME` | `game:` |
 | Scale | `ENABLE_SCALE` | `scale:` |
 | High Grade (HCI, SAP, AI, STOR, SDS) | `ENABLE_HIGH_GRADE` | `high-grade:` |
+| Infrastructure (anciennes offres) | `ENABLE_INFRA` | `infra:` |
 | Autres gammes dédiées découvertes | `ENABLE_OTHER_DEDICATED` | `other-dedicated:` |
 
-Le catalogue est actualisé automatiquement. Les variantes matérielles sont suivies séparément. Le troisième volume `vps-checker-dedicated-data` est monté sous `/data-dedicated` et conserve ses données lorsque des gammes sont désactivées. Les langues Discord et Telegram restent indépendantes. Pour un essai local, lancer `docker compose up -d --build` avec la configuration de cette branche.
+Le catalogue est actualisé automatiquement. Les variantes matérielles sont suivies séparément.
+
+**Pourquoi certaines références sont-elles absentes ?** Le catalogue commercial et l'[API de disponibilité des serveurs dédiés](https://developers.ca.ovhcloud.com/reference/bare-metal-cloud/dedicated-servers/availability-ordering/) sont deux sources distinctes. Une référence peut figurer dans le catalogue OVHcloud sans être retournée par l'API de stock pour la filiale, la localisation ou la configuration matérielle concernée. Lorsqu'aucune observation n'est fournie, ou lorsque l'état vaut `unknown` ou `comingSoon`, VPS Checker ne crée pas de nouvelle observation et ne déclenche pas d'alerte d'indisponibilité. Une observation antérieure éventuelle est conservée jusqu'à la prochaine réponse exploitable. Par conséquent, une référence absente de la surveillance ne signifie pas nécessairement qu'elle est épuisée. Par exemple, des offres High Grade et anciennes références américaines étaient présentes dans le catalogue mais absentes de l'API de stock lors des vérifications.
+
+Les anciennes offres Infrastructure possèdent leur propre réglage. Les autres références commerciales, notamment certaines anciennes promotions américaines (BF21, BFSTOR21, BFGAME, BV), peuvent être surveillées avec `ENABLE_OTHER_DEDICATED=true`.
+
+Le troisième volume `vps-checker-dedicated-data` est monté sous `/data-dedicated` et conserve ses données lorsque des gammes sont désactivées. Les langues Discord et Telegram restent indépendantes. Pour un essai local, lancer `docker compose up -d --build` avec la configuration de cette branche.
 
 ## Catalogue Kimsufi
 
@@ -323,9 +330,16 @@ New ranges are disabled by default. Enable each range independently in `config/.
 | Game | `ENABLE_GAME` | `game:` |
 | Scale | `ENABLE_SCALE` | `scale:` |
 | High Grade (HCI, SAP, AI, STOR, SDS) | `ENABLE_HIGH_GRADE` | `high-grade:` |
+| Infrastructure (legacy offers) | `ENABLE_INFRA` | `infra:` |
 | Other discovered dedicated ranges | `ENABLE_OTHER_DEDICATED` | `other-dedicated:` |
 
-Catalogs refresh automatically. Hardware variants are tracked separately. The third volume `vps-checker-dedicated-data` is mounted at `/data-dedicated` and retains state when ranges are disabled. Discord and Telegram languages remain independent. For a local test, run `docker compose up -d --build` with this branch's configuration.
+Catalogs refresh automatically. Hardware variants are tracked separately.
+
+**Why are some references missing?** The commercial catalog and the [dedicated server availability API](https://developers.ca.ovhcloud.com/reference/bare-metal-cloud/dedicated-servers/availability-ordering/) are separate data sources. A reference may appear in the OVHcloud catalog without being returned by the stock API for a subsidiary, location or hardware configuration. When no observation is provided, or when the status is `unknown` or `comingSoon`, VPS Checker does not create a new observation or send an unavailability alert. Any previous observation remains cached until a usable response is received. Therefore, a reference missing from monitoring is not necessarily sold out. For example, some High Grade and legacy US references appeared in the catalog but were absent from the stock API during verification.
+
+Legacy Infrastructure offers have their own setting. Other commercial references, including certain older US promotions (BF21, BFSTOR21, BFGAME, BV), can be monitored with `ENABLE_OTHER_DEDICATED=true`.
+
+The third volume `vps-checker-dedicated-data` is mounted at `/data-dedicated` and retains state when ranges are disabled. Discord and Telegram languages remain independent. For a local test, run `docker compose up -d --build` with this branch's configuration.
 
 ## Kimsufi catalog
 

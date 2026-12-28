@@ -181,7 +181,7 @@ jobs:
           jq -e '[.observations[].key.plan | startswith("rise:") or startswith("scale:")] | all' dedicated-state.json
           docker exec dedicated-ci /usr/local/bin/vps-checker --health
           docker stop dedicated-ci
-          docker run -d --name dedicated-all --read-only $mounts -e DRY_RUN=true -e ENABLE_VPS=false -e ENABLE_KIMSUFI=false -e ENABLE_SO_YOU_START=true -e ENABLE_RISE=true -e ENABLE_ADVANCE=true -e ENABLE_GAME=true -e ENABLE_SCALE=true -e ENABLE_HIGH_GRADE=true -e ENABLE_OTHER_DEDICATED=true -e OVH_SUBSIDIARIES=FR checker:test
+          docker run -d --name dedicated-all --read-only $mounts -e DRY_RUN=true -e ENABLE_VPS=false -e ENABLE_KIMSUFI=false -e ENABLE_SO_YOU_START=true -e ENABLE_RISE=true -e ENABLE_ADVANCE=true -e ENABLE_GAME=true -e ENABLE_SCALE=true -e ENABLE_HIGH_GRADE=true -e ENABLE_INFRA=true -e ENABLE_OTHER_DEDICATED=true -e OVH_SUBSIDIARIES=FR checker:test
           for i in $(seq 1 12); do
             sleep 10
             docker cp dedicated-all:/data-dedicated/state.json dedicated-all.json || continue
