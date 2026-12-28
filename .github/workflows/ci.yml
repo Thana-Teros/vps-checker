@@ -267,6 +267,7 @@ jobs:
           jq -e '.manifests | length == 2' public-manifest.json
           docker pull --platform linux/amd64 "ghcr.io/thana-teros/vps-checker:$VERSION"
       - name: Create and verify the stable Git tag
+        # Checkout persists the write token used to push the immutable release tag.
         run: |
           tag="v$VERSION"
           existing=$(git ls-remote --tags origin "refs/tags/$tag" | awk 'NR == 1 {print $1}')
