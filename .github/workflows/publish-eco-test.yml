@@ -1,0 +1,86 @@
+name: Publish validated Eco and Bare Metal test image
+on:
+  push:
+    branches: ["publish/eco-baremetal-65661e9"]
+permissions:
+  contents: read
+  actions: read
+  packages: write
+concurrency:
+  group: publish-eco-baremetal-65661e9
+  cancel-in-progress: false
+env:
+  SOURCE_SHA: 65661e95ec03490b5f2c8a13fca5df3bb00a2325
+  VALIDATED_RUN: '52305200338'
+  TEST_TAG: eco-baremetal-test-65661e9
+  IMAGE: ghcr.io/thana-teros/vps-checker
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Verify successful validation of the exact source
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$VALIDATED_RUN" > validation.json
+          jq -e --arg sha "$SOURCE_SHA" '.head_sha == $sha and .event == "push" and .conclusion == "success" and .path == ".github/workflows/ci.yml"' validation.json
+      - uses: actions/download-artifact@v4
+        with:
+          name: image-amd64
+          path: image-amd64
+          run-id: ${{ env.VALIDATED_RUN }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+      - uses: actions/download-artifact@v4
+        with:
+          name: image-arm64
+          path: image-arm64
+          run-id: ${{ env.VALIDATED_RUN }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Publish the validated images
+        run: |
+          : > arch-digests.txt
+          for arch in amd64 arm64; do
+            gunzip -c "image-$arch/checker-image.tar.gz" | docker load
+            test "$(docker image inspect checker:test --format '{{.Architecture}}')" = "$arch"
+            tag="$IMAGE:$TEST_TAG-$arch"
+            local_id=$(docker image inspect checker:test --format '{{.Id}}')
+            if docker buildx imagetools inspect --raw "$tag" > existing.json 2>/dev/null; then
+              test "$(jq -r '.config.digest' existing.json)" = "$local_id"
+            else
+              docker tag checker:test "$tag"
+              docker push "$tag"
+            fi
+            digest=$(docker buildx imagetools inspect "$tag" | awk '/^Digest:/ {print $2; exit}')
+            test -n "$digest"
+            echo "$digest" >> arch-digests.txt
+          done
+          if docker buildx imagetools inspect --raw "$IMAGE:$TEST_TAG" > existing-index.json 2>/dev/null; then
+            jq -r '.manifests[].digest' existing-index.json | sort > existing-digests.txt
+            sort arch-digests.txt > expected-digests.txt
+            diff -u expected-digests.txt existing-digests.txt
+          else
+            amd64=$(sed -n '1p' arch-digests.txt)
+            arm64=$(sed -n '2p' arch-digests.txt)
+            docker buildx imagetools create -t "$IMAGE:$TEST_TAG" "$IMAGE@$amd64" "$IMAGE@$arm64"
+          fi
+          docker buildx imagetools inspect "$IMAGE:$TEST_TAG" | tee digest.txt
+          cat digest.txt >> "$GITHUB_STEP_SUMMARY"
+      - name: Verify anonymous registry access
+        run: |
+          export DOCKER_CONFIG=$(mktemp -d)
+          docker manifest inspect "$IMAGE:$TEST_TAG" > public-manifest.json
+          jq -e '[.manifests[].platform.architecture] | sort == ["amd64","arm64"]' public-manifest.json
+          docker pull --platform linux/amd64 "$IMAGE:$TEST_TAG"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: test-image-digest
+          path: |
+            digest.txt
+            public-manifest.json
+            arch-digests.txt

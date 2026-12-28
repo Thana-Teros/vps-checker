@@ -81,7 +81,7 @@ Le catalogue est actualisé automatiquement. Les variantes matérielles sont sui
 
 Les anciennes offres Infrastructure possèdent leur propre réglage. Les autres références commerciales, notamment certaines anciennes promotions américaines (BF21, BFSTOR21, BFGAME, BV), peuvent être surveillées avec `ENABLE_OTHER_DEDICATED=true`.
 
-Le troisième volume `vps-checker-dedicated-data` est monté sous `/data-dedicated` et conserve ses données lorsque des gammes sont désactivées. Les langues Discord et Telegram restent indépendantes. Pour un essai local, lancer `docker compose up -d --build` avec la configuration de cette branche.
+Le troisième volume `vps-checker-dedicated-data` est monté sous `/data-dedicated` et conserve ses données lorsque des gammes sont désactivées. Les langues Discord et Telegram restent indépendantes. Pour cet essai, lancer `docker compose pull` puis `docker compose up -d`. Le tag GHCR de test est `eco-baremetal-test-65661e9`.
 
 ## Catalogue Kimsufi
 
@@ -339,7 +339,7 @@ Catalogs refresh automatically. Hardware variants are tracked separately.
 
 Legacy Infrastructure offers have their own setting. Other commercial references, including certain older US promotions (BF21, BFSTOR21, BFGAME, BV), can be monitored with `ENABLE_OTHER_DEDICATED=true`.
 
-The third volume `vps-checker-dedicated-data` is mounted at `/data-dedicated` and retains state when ranges are disabled. Discord and Telegram languages remain independent. For a local test, run `docker compose up -d --build` with this branch's configuration.
+The third volume `vps-checker-dedicated-data` is mounted at `/data-dedicated` and retains state when ranges are disabled. Discord and Telegram languages remain independent. For this test, run `docker compose pull` followed by `docker compose up -d`. The GHCR test tag is `eco-baremetal-test-65661e9`.
 
 ## Kimsufi catalog
 

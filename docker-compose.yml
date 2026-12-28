@@ -1,6 +1,6 @@
 services:
   vps-checker:
-    build: .
+    image: ghcr.io/thana-teros/vps-checker:eco-baremetal-test-65661e9
     restart: unless-stopped
     env_file:
       - path: .env
