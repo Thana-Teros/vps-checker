@@ -1,6 +1,16 @@
 # Versions
 
-## 0.5.0 — préparation de la version stable
+## 0.5.0 — version stable validée et publiée le 28 décembre 2026
+
+- Commit du code stable validé : `bfa2edb97a674ddb783807dfdfa27d372ff67cc6` ; tag annoté `v0.5.0`, fusionné dans `main`.
+- [Release GitHub 0.5.0](https://github.com/Thana-Teros/vps-checker/releases/tag/v0.5.0), publiée comme version stable.
+- Image publique : `ghcr.io/thana-teros/vps-checker:0.5.0`, accessible sans authentification.
+- Digest multiarchitecture : `sha256:29b673355ea4020d0121d28fdbaaf576ef3af564219a279bbd68fcf19c057bbe`.
+- Digest du manifeste amd64 : `sha256:ca2aaefd015e2bd30b624d96436c0a61a5658a2aa19f9869aae8c36760927177`.
+- Digest du manifeste arm64 : `sha256:ea796b9d6771561827aeb71b82dead43bb6a59c115a3eda47745e0f94adf989a`.
+- [Validation CI stable](https://github.com/Thana-Teros/vps-checker/actions/runs/52326145737) : Rust, Docker amd64 et arm64 réussis ; 20 tests unitaires (1 test API ignoré par défaut), formatage, Clippy, compilation release, audit des 142 dépendances, API réelle en lecture seule, stabilité prolongée, reprise réseau, redémarrage et persistance des trois volumes, activation indépendante et contrôle des six nouvelles gammes présentes en France.
+- [Publication GitHub/GHCR](https://github.com/Thana-Teros/vps-checker/actions/runs/52329876866) : images exactes validées, manifeste multiarchitecture, téléchargement anonyme et installation autonome avec Docker Compose réussis.
+- Les digests des images 0.4.0 et eco-baremetal-test-65661e9 ont été revérifiés après publication et sont inchangés.
 
 - Branche Eco/Bare Metal validée sur VM par l'utilisateur.
 - So you Start, Rise, Advance, Game, Scale, High Grade, Infrastructure et autres offres dédiées activables indépendamment.
