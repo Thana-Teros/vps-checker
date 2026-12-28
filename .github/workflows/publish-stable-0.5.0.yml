@@ -1,0 +1,131 @@
+name: Publish stable VPS Checker 0.5.0
+on:
+  push:
+    branches: ["publish/0.5.0"]
+env:
+  VERSION: '0.5.0'
+  SOURCE_SHA: bfa2edb97a674ddb783807dfdfa27d372ff67cc6
+  VALIDATED_RUN: '52326145737'
+permissions:
+  contents: write
+  actions: read
+  packages: write
+concurrency:
+  group: release-v0.5.0
+  cancel-in-progress: false
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.SOURCE_SHA }}
+          fetch-depth: 0
+      - name: Verify successful validation and main head
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          grep -qx "version = \"$VERSION\"" Cargo.toml
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$VALIDATED_RUN" > validation.json
+          jq -e --arg sha "$SOURCE_SHA" '.head_sha == $sha and .event == "push" and .conclusion == "success" and .path == ".github/workflows/ci.yml"' validation.json
+          test "$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq '.object.sha')" = "$SOURCE_SHA"
+      - name: Create and verify the stable annotated tag
+        run: |
+          tag="v$VERSION"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          if git rev-parse -q --verify "refs/tags/$tag" >/dev/null; then
+            test "$(git rev-list -n 1 "$tag")" = "$SOURCE_SHA"
+          else
+            git tag -a "$tag" "$SOURCE_SHA" -m "VPS Checker $VERSION"
+            git push origin "refs/tags/$tag"
+          fi
+          test "$(git ls-remote origin "refs/tags/$tag^{}" | cut -f1)" = "$SOURCE_SHA"
+      - uses: actions/download-artifact@v4
+        with:
+          name: image-amd64
+          path: image-amd64
+          run-id: ${{ env.VALIDATED_RUN }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+      - uses: actions/download-artifact@v4
+        with:
+          name: image-arm64
+          path: image-arm64
+          run-id: ${{ env.VALIDATED_RUN }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Publish validated images and multi-architecture manifest
+        run: |
+          image=ghcr.io/thana-teros/vps-checker
+          : > arch-digests.txt
+          for arch in amd64 arm64; do
+            gunzip -c "image-$arch/checker-image.tar.gz" | docker load
+            test "$(docker image inspect checker:test --format '{{.Architecture}}')" = "$arch"
+            tag="$image:$VERSION-$arch"
+            config_path=$(tar -xOzf "image-$arch/checker-image.tar.gz" manifest.json | jq -r '.[0].Config')
+            local_id="sha256:$(tar -xOzf "image-$arch/checker-image.tar.gz" "$config_path" | sha256sum | awk '{print $1}')"
+            if docker buildx imagetools inspect --raw "$tag" > existing.json 2>/dev/null; then
+              test "$(jq -r '.config.digest' existing.json)" = "$local_id" || { echo "Immutable tag differs: $tag"; exit 1; }
+            else
+              docker tag checker:test "$tag"
+              docker push "$tag"
+            fi
+            digest=$(docker buildx imagetools inspect "$tag" | awk '/^Digest:/ {print $2; exit}')
+            test -n "$digest"
+            echo "$digest" >> arch-digests.txt
+          done
+          if docker buildx imagetools inspect --raw "$image:$VERSION" > existing-index.json 2>/dev/null; then
+            jq -r '.manifests[].digest' existing-index.json | sort > existing-digests.txt
+            sort arch-digests.txt > expected-digests.txt
+            diff -u expected-digests.txt existing-digests.txt
+          else
+            amd64=$(sed -n '1p' arch-digests.txt)
+            arm64=$(sed -n '2p' arch-digests.txt)
+            docker buildx imagetools create -t "$image:$VERSION" "$image@$amd64" "$image@$arm64"
+          fi
+          docker buildx imagetools inspect "$image:$VERSION" | tee digest.txt
+          cat digest.txt >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: image-digest
+          path: digest.txt
+
+      - name: Verify anonymous registry access
+        run: |
+          export DOCKER_CONFIG=$(mktemp -d)
+          docker manifest inspect "ghcr.io/thana-teros/vps-checker:$VERSION" > public-manifest.json
+          jq -e '.manifests | length == 2' public-manifest.json
+          docker pull --platform linux/amd64 "ghcr.io/thana-teros/vps-checker:$VERSION"
+      - name: Verify standalone Compose installation of the stable image
+        run: |
+          mkdir -p config
+          cp .env.example config/.env
+          sed -i 's/^DRY_RUN=false$/DRY_RUN=true/; s/^OVH_SUBSIDIARIES=all$/OVH_SUBSIDIARIES=FR/; s/^ENABLE_VPS=true$/ENABLE_VPS=false/; s/^ENABLE_RISE=false$/ENABLE_RISE=true/; s/^ENABLE_SCALE=false$/ENABLE_SCALE=true/' config/.env
+          sudo chown 65532:$(id -g) config
+          sudo chmod 2770 config
+          docker compose config --format json > compose-check.json
+          jq -e --arg image "ghcr.io/thana-teros/vps-checker:$VERSION" '.services["vps-checker"].image == $image and ([.services["vps-checker"].volumes[].target] | sort == ["/config","/data","/data-dedicated","/data-kimsufi"])' compose-check.json
+          docker compose up -d
+          for i in $(seq 1 12); do
+            sleep 10
+            if docker compose exec -T vps-checker /usr/local/bin/vps-checker --health && docker compose cp vps-checker:/data-dedicated/state.json compose-dedicated.json && jq -e '([.observations[].key.plan | startswith("rise:")] | any) and ([.observations[].key.plan | startswith("scale:")] | any)' compose-dedicated.json; then break; fi
+          done
+          docker compose exec -T vps-checker /usr/local/bin/vps-checker --health
+          jq -e '([.observations[].key.plan | startswith("rise:")] | any) and ([.observations[].key.plan | startswith("scale:")] | any)' compose-dedicated.json
+          docker compose down
+
+      - name: Publish GitHub release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          test -f "docs/releases/$VERSION.md"
+          if gh release view "v$VERSION" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "Release already exists: v$VERSION"
+          else
+            gh release create "v$VERSION" digest.txt --repo "$GITHUB_REPOSITORY" --verify-tag --latest --title "VPS Checker $VERSION" --notes-file "docs/releases/$VERSION.md"
+          fi
