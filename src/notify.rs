@@ -389,6 +389,34 @@ mod tests {
                 assert!(text.contains("planCode=24sk10"));
             }
         }
+        for (plan, name) in [
+            ("sys:p", "So you Start"),
+            ("rise:p", "Rise"),
+            ("advance:p", "Advance"),
+            ("game:p", "Game"),
+            ("scale:p", "Scale"),
+            ("high-grade:p", "High Grade"),
+            ("other-dedicated:p", "Bare Metal"),
+        ] {
+            let mut dedicated = kimsufi.clone();
+            dedicated.observation.key.plan = plan.into();
+            dedicated.show_storage = Some(true);
+            dedicated.observation.status = Availability::Available;
+            for (language, expected) in [
+                ("fr", format!("{name} OVHcloud — disponible")),
+                ("en", format!("OVHcloud {name} — available")),
+            ] {
+                let text = telegram_event(&dedicated, language);
+                assert!(text.contains(&expected));
+                assert_eq!(
+                    discord_payload(&dedicated, language)["embeds"][0]["title"],
+                    expected
+                );
+                assert!(!text.contains("BAREMETAL"));
+                assert!(!text.contains("stockage local"));
+                assert!(!text.contains("local storage"));
+            }
+        }
         special.observation.name = "VPS <3 & \"4\"".into();
         let text = telegram_event(&special, "fr");
         assert!(text.contains("VPS &lt;3 &amp; &quot;4&quot;"));

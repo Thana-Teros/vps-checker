@@ -197,12 +197,23 @@ impl Config {
         };
         filters.validate()?;
         let mut dedicated = Vec::new();
-        for (range, setting) in [("sys", "ENABLE_SO_YOU_START"), ("rise", "ENABLE_RISE"), ("advance", "ENABLE_ADVANCE"), ("game", "ENABLE_GAME"), ("scale", "ENABLE_SCALE"), ("high-grade", "ENABLE_HIGH_GRADE"), ("other-dedicated", "ENABLE_OTHER_DEDICATED")] {
-            if as_bool(setting, false)? { dedicated.push(range.to_owned()); }
+        for (range, setting) in [
+            ("sys", "ENABLE_SO_YOU_START"),
+            ("rise", "ENABLE_RISE"),
+            ("advance", "ENABLE_ADVANCE"),
+            ("game", "ENABLE_GAME"),
+            ("scale", "ENABLE_SCALE"),
+            ("high-grade", "ENABLE_HIGH_GRADE"),
+            ("other-dedicated", "ENABLE_OTHER_DEDICATED"),
+        ] {
+            if as_bool(setting, false)? {
+                dedicated.push(range.to_owned());
+            }
         }
         Ok(Self {
             dedicated,
-            dedicated_path: get("DEDICATED_STATE_FILE").map_or_else(|| PathBuf::from("data-dedicated/state.json"), PathBuf::from),
+            dedicated_path: get("DEDICATED_STATE_FILE")
+                .map_or_else(|| PathBuf::from("data-dedicated/state.json"), PathBuf::from),
             vps: as_bool("ENABLE_VPS", true)?,
             kimsufi: as_bool("ENABLE_KIMSUFI", false)?,
             kimsufi_path: get("KIMSUFI_STATE_FILE")

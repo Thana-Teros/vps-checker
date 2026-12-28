@@ -36,8 +36,19 @@ async fn monitor(
 ) {
     let mut sources: BTreeMap<_, _> = SUBSIDIARIES
         .iter()
-        .flat_map(|s| [(*s, "vps"), (*s, "kimsufi"), (*s, "eco"), (*s, "baremetalServers")])
-        .filter(|(_, kind)| match *kind { "vps" => config.vps, "kimsufi" => config.kimsufi, _ => !config.dedicated.is_empty() })
+        .flat_map(|s| {
+            [
+                (*s, "vps"),
+                (*s, "kimsufi"),
+                (*s, "eco"),
+                (*s, "baremetalServers"),
+            ]
+        })
+        .filter(|(_, kind)| match *kind {
+            "vps" => config.vps,
+            "kimsufi" => config.kimsufi,
+            _ => !config.dedicated.is_empty(),
+        })
         .map(|s| {
             (
                 s,
@@ -157,7 +168,10 @@ async fn monitor(
             "OVH poll: {successes} subsidiary responses, {observations} observations; elapsed {}s",
             started.elapsed().as_secs()
         );
-        if successes > 0 || filters.is_empty() || (!config.vps && !config.kimsufi && config.dedicated.is_empty()) {
+        if successes > 0
+            || filters.is_empty()
+            || (!config.vps && !config.kimsufi && config.dedicated.is_empty())
+        {
             let health = state::sidecar(&config.bot_path, ".health");
             if let Err(error) = std::fs::write(
                 health,
@@ -226,7 +240,8 @@ async fn run() -> Result<(), String> {
         .user_agent(concat!("vps-checker/", env!("CARGO_PKG_VERSION")))
         .build()
         .map_err(|_| "HTTP client creation failed")?;
-    let mut store = Store::open_catalogs(&config.path, &config.kimsufi_path, &config.bot_path)?.with_dedicated(&config.dedicated_path)?;
+    let mut store = Store::open_catalogs(&config.path, &config.kimsufi_path, &config.bot_path)?
+        .with_dedicated(&config.dedicated_path)?;
     match std::fs::remove_file(state::sidecar(&config.bot_path, ".health")) {
         Ok(()) => {}
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}

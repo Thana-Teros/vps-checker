@@ -12,6 +12,7 @@ Ce projet original s'appuie sur une analyse fonctionnelle de [nashdv/vps-checker
 
 - [Fonctionnalités](#fonctionnalités)
 - [Démarrage rapide](#démarrage-rapide)
+- [Catalogues Eco et Bare Metal](#catalogues-eco-et-bare-metal-branche-dessai)
 - [Catalogue Kimsufi](#catalogue-kimsufi)
 - [Configuration](#configuration)
 - [Format des notifications](#format-des-notifications)
@@ -30,7 +31,7 @@ Ce projet original s'appuie sur une analyse fonctionnelle de [nashdv/vps-checker
 - Envoie les alertes à Discord, Telegram ou aux deux.
 - Permet de choisir une langue par canal : français ou anglais.
 - Filtre les alertes par modèle, système, datacenter, région et filiale.
-- Conserve les données VPS et Kimsufi dans deux volumes, avec les réglages communs dans un bind mount.
+- Conserve les données VPS, Kimsufi et les autres serveurs dédiés dans trois volumes, avec les réglages communs dans un bind mount.
 - Ne passe aucune commande et n'utilise pas d'identifiants OVHcloud.
 
 ## Démarrage rapide
@@ -79,7 +80,7 @@ Le catalogue est actualisé automatiquement. Les variantes matérielles sont sui
 
 Activer `ENABLE_KIMSUFI=true` dans `config/.env` pour ajouter les serveurs dédiés Kimsufi aux VPS. Le catalogue est découvert automatiquement et actualisé avec `CATALOG_REFRESH_SECONDS`. Kimsufi est disponible dans la version stable **0.4.0**. Il est désactivé par défaut pour conserver le comportement des installations VPS existantes. Les réglages `ENABLE_VPS` et `ENABLE_KIMSUFI` sont indépendants. Le fichier facultatif `docker-compose.kimsufi.yml` active Kimsufi avec les mêmes stockages que le Compose principal. Voir [le guide Kimsufi et de migration](docs/kimsufi-test.md).
 
-`WATCHED_MODELS=all` surveille les deux catalogues. Pour sélectionner des offres, utiliser les codes Kimsufi préfixés par `kimsufi:` (par exemple `kimsufi:24sk10`) et conserver les codes VPS voulus dans la même liste. La commande Telegram `/models` accepte aussi ces codes. Les filtres de localité, région et filiale sont communs. Le filtre de système concerne uniquement les VPS : les stocks Kimsufi ne donnent pas de disponibilité Linux/Windows.
+`WATCHED_MODELS=all` surveille toutes les gammes activées. Pour sélectionner des offres, utiliser les codes Kimsufi préfixés par `kimsufi:` (par exemple `kimsufi:24sk10`) et conserver les codes VPS voulus dans la même liste. La commande Telegram `/models` accepte aussi ces codes. Les filtres de localité, région et filiale sont communs. Le filtre de système concerne uniquement les VPS : les stocks de serveurs dédiés ne donnent pas de disponibilité Linux/Windows.
 
 Les variantes matérielles sont suivies séparément et leur identifiant est ajouté aux alertes pour distinguer les offres. Les délais `1H-high`, `1H-low` et les délais numériques en heures indiquent une disponibilité ; les valeurs inconnues et `comingSoon` ne produisent pas de disparition artificielle. Discord et Telegram reprennent leur langue configurée indépendamment.
 
@@ -203,7 +204,7 @@ Le code de région apparaît entre parenthèses après la localité. Exemples de
 - Les changements identiques observés dans plusieurs filiales au cours d'un cycle sont regroupés dans une alerte.
 - Les files d'envoi Discord et Telegram sont séparées et persistantes. Un doublon reste possible si le service distant accepte un message juste avant un arrêt du processus.
 
-Docker Compose monte deux volumes de données : `vps-checker-state` sous `/data` pour les VPS, et `vps-checker-kimsufi-data` sous `/data-kimsufi` pour Kimsufi. Le dossier hôte `./config` est monté sous `/config` et contient les paramètres et les réglages communs du bot. Chaque catalogue peut être désactivé sans effacer ses observations ou ses alertes en attente. Ne pas partager les stockages ou le même bot entre plusieurs instances.
+Docker Compose monte trois volumes de données : `vps-checker-state` sous `/data` pour les VPS, `vps-checker-kimsufi-data` sous `/data-kimsufi` pour Kimsufi et `vps-checker-dedicated-data` sous `/data-dedicated` pour les autres gammes. Le dossier hôte `./config` est monté sous `/config` et contient les paramètres et les réglages communs du bot. Chaque catalogue peut être désactivé sans effacer ses observations ou ses alertes en attente. Ne pas partager les stockages ou le même bot entre plusieurs instances.
 
 Après une première installation ou une migration depuis une autre application, le premier cycle initialise les observations. Les alertes déjà en attente avant la mise à jour peuvent conserver leur ancien format.
 
@@ -263,6 +264,7 @@ This original project was developed after a functional review of [nashdv/vps-che
 
 - [Features](#features)
 - [Quick start](#quick-start)
+- [Eco and Bare Metal catalogs](#eco-and-bare-metal-catalogs-test-branch)
 - [Kimsufi catalog](#kimsufi-catalog)
 - [Configuration](#configuration-1)
 - [Notification format](#notification-format)
@@ -280,7 +282,7 @@ This original project was developed after a functional review of [nashdv/vps-che
 - Sends alerts to Discord, Telegram, or both.
 - Lets each channel use English or French independently.
 - Filters by model, operating system, datacenter, region, and OVHcloud subsidiary.
-- Stores VPS and Kimsufi data in two volumes, with shared bot settings in a bind mount.
+- Stores VPS, Kimsufi and other dedicated-server data in three volumes, with shared bot settings in a bind mount.
 - Does not place orders or use OVHcloud credentials.
 
 ## Quick start
@@ -329,7 +331,7 @@ Catalogs refresh automatically. Hardware variants are tracked separately. The th
 
 Set `ENABLE_KIMSUFI=true` in `config/.env` to add dedicated Kimsufi servers alongside VPS monitoring. Models are discovered automatically and refreshed with `CATALOG_REFRESH_SECONDS`. Kimsufi is included in stable version **0.4.0** and stays disabled by default to preserve existing VPS-only installations. The `ENABLE_VPS` and `ENABLE_KIMSUFI` switches are independent. The optional `docker-compose.kimsufi.yml` override enables Kimsufi with the same storage layout as the main Compose file. See [the Kimsufi and migration guide](docs/kimsufi-test.md).
 
-`WATCHED_MODELS=all` monitors both catalogs. To select specific offers, prefix exact Kimsufi codes with `kimsufi:` (for example `kimsufi:24sk10`) and include the VPS codes you want in the same list. Telegram `/models` accepts the same codes. Location, region and subsidiary filters apply to both catalogs. System filters apply only to VPS; Kimsufi stock does not report Linux/Windows availability.
+`WATCHED_MODELS=all` monitors all enabled ranges. To select specific offers, prefix exact Kimsufi codes with `kimsufi:` (for example `kimsufi:24sk10`) and include the VPS codes you want in the same list. Telegram `/models` accepts the same codes. Location, region and subsidiary filters apply to both catalogs. System filters apply only to VPS; dedicated server stock does not report Linux/Windows availability.
 
 Hardware variants remain distinct and their identifier appears in alerts. `1H-high`, `1H-low` and numeric hourly delivery values indicate availability. Unknown values and `comingSoon` do not create false stock removals. Discord and Telegram keep their independently configured languages.
 
@@ -453,7 +455,7 @@ The region code follows the location in parentheses. Examples include `ca-east` 
 - Matching changes observed across subsidiaries in one polling cycle are grouped into one alert.
 - Discord and Telegram have separate persistent send queues. A duplicate is possible if a remote service accepts a message just before the process stops.
 
-Docker Compose mounts two data volumes: `vps-checker-state` at `/data` for VPS, and `vps-checker-kimsufi-data` at `/data-kimsufi` for Kimsufi. The host directory `./config` is bind-mounted at `/config` for shared bot parameters and persisted settings. Disabling a catalog preserves its observations and pending alerts. Do not share storage or a Telegram bot across instances.
+Docker Compose mounts three data volumes: `vps-checker-state` at `/data` for VPS, `vps-checker-kimsufi-data` at `/data-kimsufi` for Kimsufi, and `vps-checker-dedicated-data` at `/data-dedicated` for other ranges. The host directory `./config` is bind-mounted at `/config` for shared bot parameters and persisted settings. Disabling a catalog preserves its observations and pending alerts. Do not share storage or a Telegram bot across instances.
 
 After a first install or migration from another application, the first polling cycle initializes observations. Alerts already queued before an upgrade may retain their earlier format.
 

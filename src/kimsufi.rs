@@ -62,21 +62,34 @@ fn range(plan: &Plan) -> &'static str {
     }
 }
 
-pub async fn dedicated_catalog(client: &reqwest::Client, subsidiary: &str, catalog: &str, config: &crate::config::Config) -> Result<Plans, String> {
+pub async fn dedicated_catalog(
+    client: &reqwest::Client,
+    subsidiary: &str,
+    catalog: &str,
+    config: &crate::config::Config,
+) -> Result<Plans, String> {
     let mut result = Plans::new();
     let body = client
-            .get(format!("{}/order/catalog/public/{catalog}", endpoint(subsidiary)))
-            .query(&[("ovhSubsidiary", subsidiary)])
-            .send().await.map_err(|_| format!("{catalog}: network failure"))?
-            .error_for_status().map_err(|_| format!("{catalog}: HTTP failure"))?
-            .json::<Catalog>().await.map_err(|_| format!("{catalog}: invalid catalog"))?;
-        for plan in body.plans {
-            let family = range(&plan);
-            let key = format!("{family}:{}", plan.plan_code);
-            if family != "kimsufi" && config.enabled_plan(&key) {
-                result.insert(key, plan.invoice_name);
-            }
+        .get(format!(
+            "{}/order/catalog/public/{catalog}",
+            endpoint(subsidiary)
+        ))
+        .query(&[("ovhSubsidiary", subsidiary)])
+        .send()
+        .await
+        .map_err(|_| format!("{catalog}: network failure"))?
+        .error_for_status()
+        .map_err(|_| format!("{catalog}: HTTP failure"))?
+        .json::<Catalog>()
+        .await
+        .map_err(|_| format!("{catalog}: invalid catalog"))?;
+    for plan in body.plans {
+        let family = range(&plan);
+        let key = format!("{family}:{}", plan.plan_code);
+        if family != "kimsufi" && config.enabled_plan(&key) {
+            result.insert(key, plan.invoice_name);
         }
+    }
     Ok(result)
 }
 
@@ -115,7 +128,10 @@ fn observations(
 ) -> Result<Vec<Observation>, String> {
     let mut result = BTreeMap::new();
     let mut conflicts = BTreeSet::new();
-    let by_code: BTreeMap<_, _> = plans.iter().filter_map(|(plan, name)| plan.split_once(':').map(|(_, code)| (code, (plan, name)))).collect();
+    let by_code: BTreeMap<_, _> = plans
+        .iter()
+        .filter_map(|(plan, name)| plan.split_once(':').map(|(_, code)| (code, (plan, name))))
+        .collect();
     for row in rows {
         let Some(&(plan, name)) = by_code.get(row.plan_code.as_str()) else {
             continue;

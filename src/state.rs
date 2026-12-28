@@ -171,14 +171,24 @@ impl Store {
 
     pub fn with_dedicated(mut self, path: &Path) -> Result<Self, String> {
         let absolute = std::path::absolute(path).map_err(|e| e.to_string())?;
-        for other in std::iter::once(&self.path).chain(self.kimsufi_path.iter()).chain(self.bot_path.iter()) {
+        for other in std::iter::once(&self.path)
+            .chain(self.kimsufi_path.iter())
+            .chain(self.bot_path.iter())
+        {
             if absolute == std::path::absolute(other).map_err(|e| e.to_string())? {
                 return Err("Dedicated state file must be different".into());
             }
         }
         let secondary = Self::open(path)?.data;
-        if secondary.observations.iter().any(|o| !o.is_dedicated() || o.is_kimsufi())
-            || secondary.queue.iter().any(|e| !e.observation.is_dedicated() || e.observation.is_kimsufi()) {
+        if secondary
+            .observations
+            .iter()
+            .any(|o| !o.is_dedicated() || o.is_kimsufi())
+            || secondary
+                .queue
+                .iter()
+                .any(|e| !e.observation.is_dedicated() || e.observation.is_kimsufi())
+        {
             return Err("Dedicated state file contains another catalog".into());
         }
         self.merge_catalog(secondary)?;
@@ -213,12 +223,23 @@ impl Store {
             primary.queue.retain(|e| !e.observation.is_kimsufi());
             if let Some(path) = &self.dedicated_path {
                 let separate = State {
-                    observations: data.observations.iter().filter(|o| o.is_dedicated() && !o.is_kimsufi()).cloned().collect(),
-                    queue: data.queue.iter().filter(|e| e.observation.is_dedicated() && !e.observation.is_kimsufi()).cloned().collect(),
+                    observations: data
+                        .observations
+                        .iter()
+                        .filter(|o| o.is_dedicated() && !o.is_kimsufi())
+                        .cloned()
+                        .collect(),
+                    queue: data
+                        .queue
+                        .iter()
+                        .filter(|e| e.observation.is_dedicated() && !e.observation.is_kimsufi())
+                        .cloned()
+                        .collect(),
                     next_id: data.next_id,
                     ..State::default()
                 };
-                if !separate.observations.is_empty() || !separate.queue.is_empty() || path.exists() {
+                if !separate.observations.is_empty() || !separate.queue.is_empty() || path.exists()
+                {
                     persist(path, &separate)?;
                 }
                 primary.observations.retain(|o| !o.is_dedicated());
@@ -461,6 +482,61 @@ mod tests {
             center: "X".into(),
             status,
         }
+    }
+
+    #[test]
+    fn additional_catalogs_keep_their_own_volume() {
+        let root = std::env::temp_dir().join(format!(
+            "vps-dedicated-{}-{}",
+            std::process::id(),
+            OffsetDateTime::now_utc().unix_timestamp_nanos()
+        ));
+        let primary = root.join("vps/state.json");
+        let secondary = root.join("kimsufi/state.json");
+        let dedicated = root.join("dedicated/state.json");
+        let settings = root.join("config/bot-state.json");
+        let mut c = config();
+        c.kimsufi = true;
+        c.initial = true;
+        c.dedicated = vec!["rise".into(), "scale".into()];
+        let mut data = State::default();
+        data.initialize(&c);
+        let mut ks = obs(Availability::Available);
+        ks.key.plan = "kimsufi:p".into();
+        let mut rise = obs(Availability::Available);
+        rise.key.plan = "rise:p".into();
+        let mut scale = obs(Availability::Available);
+        scale.key.plan = "scale:p".into();
+        data.apply(vec![obs(Availability::Available), ks, rise, scale], &c);
+        let mut store = Store::open_catalogs(&primary, &secondary, &settings)
+            .unwrap()
+            .with_dedicated(&dedicated)
+            .unwrap();
+        store.commit(data).unwrap();
+        assert_eq!(Store::open(&primary).unwrap().data.observations.len(), 1);
+        assert_eq!(Store::open(&secondary).unwrap().data.observations.len(), 1);
+        assert_eq!(Store::open(&dedicated).unwrap().data.observations.len(), 2);
+        c.dedicated.clear();
+        let mut reopened = Store::open_catalogs(&primary, &secondary, &settings)
+            .unwrap()
+            .with_dedicated(&dedicated)
+            .unwrap();
+        let mut disabled = reopened.data.clone();
+        disabled.initialize(&c);
+        reopened.commit(disabled).unwrap();
+        assert_eq!(reopened.data.observations.len(), 4);
+        assert_eq!(reopened.data.queue.len(), 8);
+        assert_eq!(
+            reopened
+                .data
+                .queue
+                .iter()
+                .map(|e| e.id)
+                .collect::<std::collections::BTreeSet<_>>()
+                .len(),
+            8
+        );
+        std::fs::remove_dir_all(root).unwrap();
     }
 
     #[test]

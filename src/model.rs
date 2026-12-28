@@ -91,9 +91,17 @@ impl Observation {
             return url.into();
         }
         if let Some((family, plan)) = self.key.plan.split_once(':') {
-            let lang = if self.key.subsidiary == "FR" { "fr" } else { "en" };
+            let lang = if self.key.subsidiary == "FR" {
+                "fr"
+            } else {
+                "en"
+            };
             let base = if family == "sys" || family == "rise" {
-                let page = if family == "sys" { "so-you-start" } else { "rise" };
+                let page = if family == "sys" {
+                    "so-you-start"
+                } else {
+                    "rise"
+                };
                 format!("https://eco.ovhcloud.com/{lang}/{page}/")
             } else {
                 format!("https://www.ovhcloud.com/{lang}/bare-metal/prices/")

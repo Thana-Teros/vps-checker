@@ -18,8 +18,7 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
         with:
           components: rustfmt, clippy
-      - name: Check formatting (show formatted diff)
-        run: cargo fmt --check || { cargo fmt; git diff; }
+      - run: cargo fmt --check
       - run: cargo clippy --locked --all-targets -- -D warnings
       - run: cargo test --locked
       - run: cargo build --release --locked
@@ -165,6 +164,39 @@ jobs:
           ! grep -q 'Kimsufi FR:' catalogs-off.log
           docker stop catalogs-off
           test "$(docker inspect --format '{{.State.ExitCode}}' catalogs-off)" = 0
+      - name: Eco and Bare Metal independent switches and volume
+        if: matrix.arch == 'amd64'
+        run: |
+          docker volume create dedicated-ci-data
+          mkdir -p "$RUNNER_TEMP/dedicated-config"
+          chmod 777 "$RUNNER_TEMP/dedicated-config"
+          mounts="-v dedicated-ci-vps:/data -v dedicated-ci-kimsufi:/data-kimsufi -v dedicated-ci-data:/data-dedicated -v $RUNNER_TEMP/dedicated-config:/config"
+          docker run -d --name dedicated-ci --read-only $mounts -e DRY_RUN=true -e ENABLE_VPS=false -e ENABLE_KIMSUFI=false -e ENABLE_RISE=true -e ENABLE_SCALE=true -e OVH_SUBSIDIARIES=FR checker:test
+          for i in $(seq 1 12); do
+            sleep 10
+            docker cp dedicated-ci:/data-dedicated/state.json dedicated-state.json || continue
+            if jq -e '([.observations[].key.plan | startswith("rise:")] | any) and ([.observations[].key.plan | startswith("scale:")] | any)' dedicated-state.json; then break; fi
+          done
+          jq -e '([.observations[].key.plan | startswith("rise:")] | any) and ([.observations[].key.plan | startswith("scale:")] | any)' dedicated-state.json
+          jq -e '[.observations[].key.plan | startswith("rise:") or startswith("scale:")] | all' dedicated-state.json
+          docker exec dedicated-ci /usr/local/bin/vps-checker --health
+          docker stop dedicated-ci
+          docker run -d --name dedicated-all --read-only $mounts -e DRY_RUN=true -e ENABLE_VPS=false -e ENABLE_KIMSUFI=false -e ENABLE_SO_YOU_START=true -e ENABLE_RISE=true -e ENABLE_ADVANCE=true -e ENABLE_GAME=true -e ENABLE_SCALE=true -e ENABLE_HIGH_GRADE=true -e ENABLE_OTHER_DEDICATED=true -e OVH_SUBSIDIARIES=FR checker:test
+          for i in $(seq 1 12); do
+            sleep 10
+            docker cp dedicated-all:/data-dedicated/state.json dedicated-all.json || continue
+            ranges=$(jq -r '.observations[].key.plan | split(":")[0]' dedicated-all.json | sort -u)
+            if test "$(grep -Ec '^(sys|rise|advance|game|scale|high-grade)$' <<< "$ranges")" -eq 6; then break; fi
+          done
+          for range in sys rise advance game scale high-grade; do grep -qx "$range" <<< "$ranges"; done
+          docker exec dedicated-all /usr/local/bin/vps-checker --health
+          docker stop dedicated-all
+          docker run -d --name dedicated-off --read-only $mounts -e DRY_RUN=true -e ENABLE_VPS=false -e ENABLE_KIMSUFI=false checker:test
+          sleep 5
+          docker exec dedicated-off /usr/local/bin/vps-checker --health
+          docker cp dedicated-off:/data-dedicated/state.json dedicated-disabled.json
+          jq -e '.observations | length > 0' dedicated-disabled.json
+          docker stop dedicated-off
       - name: Retain tested image
         run: docker save checker:test | gzip > checker-image.tar.gz
       - uses: actions/upload-artifact@v4
